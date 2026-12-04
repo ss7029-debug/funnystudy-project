@@ -1,3 +1,4 @@
+import categoryStyles from "@/components/CategoryPage.module.css";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -108,13 +109,15 @@ export default async function Home({
   return (
     <div
       id="home-root"
-      className="progress-page"
+      className={category ? `progress-page ${categoryStyles.page}` : "progress-page"}
+      style={category ? { height: "100dvh", minHeight: 0 } : undefined}
     >
+      {category && <AccountMenu showProgressBack displayName={displayName} email={user.email} signOutAction={signOut} />}
       <main
         id="home-content"
         key={category ?? "map"}
         className="progress-scroll"
-        style={category ? { scrollbarGutter: "stable" } : undefined}
+        style={category ? { scrollbarGutter: "stable both-edges" } : undefined}
       >
         <div className="progress-content" style={category ? {
           width: "100%",
@@ -151,7 +154,7 @@ export default async function Home({
           )}
         </div>
       </main>
-      <AccountMenu displayName={displayName} email={user.email} signOutAction={signOut} />
+      {!category && <AccountMenu displayName={displayName} email={user.email} signOutAction={signOut} />}
     </div>
   );
 }

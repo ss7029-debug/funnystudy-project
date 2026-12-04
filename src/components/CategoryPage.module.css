@@ -1,0 +1,40 @@
+/* Category-only layout. The homepage and other account-menu pages keep their layout. */
+:global(body):has(:global(#home-root).page) { padding-top: 0; }
+:global(#home-root).page { height: 100dvh; min-height: 0; width: 100%; }
+.page > :global(.progress-scroll) { flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; }
+.navigation {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) 1rem max(1.5rem, env(safe-area-inset-left, 0px));
+  z-index: 50;
+}
+.account { position: relative; inset: auto; padding: 0; min-width: 0; }
+.navigation :is(:global(.progress-back), :global(.account-menu-trigger)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  padding: .6rem .9rem;
+  gap: .5rem;
+  border: 1px solid var(--account-border);
+  border-radius: 1rem;
+  background: var(--account-soft);
+  color: var(--account-ink);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.navigation :global(.progress-back) svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.navigation :is(a, button):focus-visible { outline: 3px solid var(--account-ink); outline-offset: 3px; }
+@media (max-width: 30rem) {
+  .navigation { padding-inline: 1rem; }
+  .navigation :is(:global(.progress-back), :global(.account-menu-trigger)) { padding-inline: .5rem; gap: .25rem; font-size: .8rem; }
+}

@@ -984,7 +984,7 @@ button[aria-busy="true"] {
   .progress-back:hover { filter: brightness(1.1); }
 }
 .progress-category { width: 100%; }
-/* Keep the back link near the page edge while the table stays centered.
+/* Align category navigation and cards inside one centered content column.
    Everything remains in normal flow, including on short/mobile viewports. */
 .progress-content:has(> .progress-category) {
   width: 100%;
@@ -992,12 +992,14 @@ button[aria-busy="true"] {
 }
 .progress-category {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 49.5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 49.5rem;
+  margin-inline: auto;
 }
-.progress-category > .progress-back { grid-column: 1 / -1; justify-self: start; }
+.progress-category > .progress-back { grid-column: 1; justify-self: start; }
 .progress-category > .progress-category-header,
 .progress-category > .progress-study-list,
-.progress-category > .progress-empty { grid-column: 2; min-width: 0; }
+.progress-category > .progress-empty { grid-column: 1; min-width: 0; }
 .progress-back {
   display: inline-flex;
   align-items: center;
@@ -1006,9 +1008,9 @@ button[aria-busy="true"] {
   padding: .7rem 1rem;
   border: 1px solid var(--progress-border);
   border-radius: 1rem;
-  background: var(--progress-table-header);
-  color: var(--progress-table-header-text);
-  border-color: var(--progress-table-header);
+  background: var(--account-soft);
+  color: var(--account-ink);
+  border-color: var(--account-border);
   font-size: 1rem;
   font-weight: 650;
 }
@@ -1026,3 +1028,18 @@ button[aria-busy="true"] {
   .progress-page a { transition: none; }
   .progress-page .progress-node:hover { transform: none; }
 }
+
+/* Shared lavender account/navigation controls; reserve space above app content. */
+:root { --account-soft: #eae6ef; --account-border: #bdb0cd; --account-ink: #514260; }
+:root[data-theme="dark"] { --account-soft: #37313f; --account-border: #877696; --account-ink: #eee1fa; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) { --account-soft: #37313f; --account-border: #877696; --account-ink: #eee1fa; }
+}
+.account-menu-position { position: fixed; top: env(safe-area-inset-top, 0px); right: 0; padding: 1rem 1.5rem; z-index: 50; }
+.account-menu-trigger { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .6rem .9rem; border: 1px solid var(--account-border); border-radius: 1rem; background: var(--account-soft); color: var(--account-ink); font-weight: 650; }
+.account-menu-trigger:focus-visible { outline: 3px solid var(--account-ink); outline-offset: 3px; }
+/* AccountMenu appears last in shared pages. Its control occupies a reserved top bar. */
+body:has(#account-menu-root) { padding-top: calc(4.75rem + env(safe-area-inset-top, 0px)); }
+body :is(#home-root, #settings-root, #numeric-study-root, #demographics-root, #notification-preferences-root) { height: calc(100dvh - 4.75rem - env(safe-area-inset-top, 0px)); min-height: 0; }
+
+.progress-category > .progress-category-header { margin-block: .25rem 1.5rem; }

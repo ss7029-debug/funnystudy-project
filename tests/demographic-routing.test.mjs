@@ -21,7 +21,9 @@ function loadModule(path, imports = {}) {
   });
   const loadedModule = { exports: {} };
   new Function("require", "module", "exports", outputText)(
-    (name) => Object.hasOwn(imports, name) ? imports[name] : require(name),
+    (name) => Object.hasOwn(imports, name) ? imports[name] : name.endsWith("CategoryPage.module.css")
+      ? { default: { page: "category-page-scope", navigation: "category-navigation-scope", account: "category-account-scope" } }
+      : require(name),
     loadedModule,
     loadedModule.exports
   );
@@ -40,6 +42,10 @@ const statsModule = loadModule("src/lib/study-stats.ts");
 const completionStats = { likedCount: 1, viewedCount: 3, medianVoteTimeMs: 1200, medianNavigationTimeMs: 2000 };
 const profileId = "participant-a";
 const NullComponent = () => null;
+const accountMenuModule = loadModule("src/components/AccountMenu.tsx", {
+  "./theme/ThemeProvider": { useTheme: () => ({ theme: "light", resolvedTheme: "light", setTheme() {} }) },
+  "./SubmitButton": { SubmitButton: NullComponent },
+});
 
 // Render real map/category views without a running server or database.
 function createDashboardHarness() {
@@ -54,6 +60,7 @@ function createDashboardHarness() {
   };
   return {
     Component,
+    selectRows: dashboard.selectCategoryStudies,
     get studies() { return lastProps.studies; },
     render(studies = lastProps.studies, category = null) {
       return renderToStaticMarkup(require("react").createElement(Component, { studies, category }));
@@ -335,7 +342,7 @@ function createScenario({
     "@/lib/demographic-skips": skips,
     "@/app/profile-actions": { signOut: async () => {} },
     "@/components/StudyDashboard": { StudyDashboard: dashboard.Component },
-    "@/components/AccountMenu": { AccountMenu: NullComponent },
+    "@/components/AccountMenu": accountMenuModule,
     "@/components/LocalDateTime": loadModule("src/components/LocalDateTime.tsx"),
     "@/components/CompleteProfileForm": { CompleteProfileForm: NullComponent },
     "@/components/StudyEasterEgg": { StudyEasterEgg: NullComponent },
@@ -720,7 +727,7 @@ test("past completions remain linked, while missed and upcoming cards have no li
     assert.match(cards[0], /<dt>Available From<\/dt>/);
     assert.match(cards[0], /<dt>Available Until<\/dt>/);
     assert.doesNotMatch(html, /<table|class="progress-table/);
-    assert.match(html, /Back to My Progress/);
+    assert.doesNotMatch(html, /Back to My Progress/);
     assert.doesNotMatch(html, /class="progress-eyebrow"|Study Name/);
     assert.doesNotMatch(html.replace(/dateTime="[^"]*"/g, ""), /\d{1,2}:\d{2}|UTC|EST|EDT/);
     assert.match(cards[0], new RegExp(`>${status === "Missed" ? "Past" : status}<`));
@@ -751,7 +758,7 @@ test("dashboard retrieves studies and current-user completions beyond the first 
   const html = scenario.dashboard.select("Completed");
   assert.equal([...html.matchAll(/<li(?: [^>]*)?>/g)].length, 1005);
   assert.match(html, /class="progress-study-total">Total Studies: 1005<\/p>/);
-  assert.equal([...html.matchAll(/>Completed</g)].length, 1005);
+  assert.equal([...html.matchAll(/class="progress-card-status">Completed</g)].length, 1005);
   assert.equal(scenario.studyLoads, 2);
 });
 
@@ -778,7 +785,7 @@ test("progress map has accurate counts and category links, with no study list", 
   for (const category of ["Missed", "Completed", "Upcoming", "Active"]) {
     const html = dashboard.select(category);
     assert.match(html, new RegExp(`>${category} Studies<`));
-    assert.match(html, /href="\/"[^>]*>.*Back to My Progress<\/a>/);
+    assert.doesNotMatch(html, /Back to My Progress/);
     assert.doesNotMatch(html, /aria-label="Study categories"/);
     const numbers = [...html.matchAll(/<h2[^>]*>Study (\d+)</g)].map((match) => Number(match[1]));
     assert.deepEqual(numbers, studies.filter((study) => study.status === category).map((_, index) => index + 1));
@@ -788,7 +795,7 @@ test("progress map has accurate counts and category links, with no study list", 
   assert.match(active, /dateTime="2027-01-01T00:00:00Z"/);
 });
 
-test("empty category views have helpful messages and a back link", () => {
+test("empty category views have helpful messages with navigation outside the grid", () => {
   const dashboard = createDashboardHarness();
   const map = dashboard.render([]);
   assert.equal([...map.matchAll(/class="progress-node-count">0</g)].length, 4);
@@ -802,7 +809,7 @@ test("empty category views have helpful messages and a back link", () => {
     const html = dashboard.select(category);
     assert.ok(html.includes(message));
     assert.match(html, /class="progress-study-total">Total Studies: 0<\/p>/);
-    assert.match(html, /href="\/"[^>]*>.*Back to My Progress<\/a>/);
+    assert.doesNotMatch(html, /Back to My Progress/);
     assert.doesNotMatch(html, /<li(?: [^>]*)?>|href="\/study\//);
   }
 });
@@ -952,10 +959,7 @@ test("category presentation is applied directly to the rendered elements despite
   assert.match(html, /class="progress-study-list study-cards-scope"/);
   assert.match(html, /progress-badge-active/);
   assert.doesNotMatch(html, /<table/);
-  const back = html.match(/<a[^>]*class="progress-back"[^>]*>/)[0];
-  assert.match(back, /grid-column:1 \/ -1/);
-  assert.match(back, /background-color:var\(--progress-table-header, #61452f\)/);
-  assert.match(back, /color:var\(--progress-table-header-text, #fff8e8\)/);
+  assert.doesNotMatch(html, /class="progress-back"/); // Navigation lives outside the narrow grid.
   assert.match(html, /class="progress-category-header" style="[^"]*text-align:center/);
   const scenario = createScenario({ answered: [1, 2], studies: [studyRow(1)] });
   const page = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "active" }) }));
@@ -1035,4 +1039,104 @@ test("status legend explains all possible labels separately from real study resu
     assert.match(empty, /Possible study statuses/);
     assert.doesNotMatch(empty, /progress-card-status/);
   }
+});
+
+
+test("Iteration 4 sorting/filtering preserves original numbering, colors, categories and input", () => {
+  const { selectRows } = createDashboardHarness();
+  const studies = [
+    { ...studyRow(5), status: "Missed", pastStudyLabel: "Past", start_datetime_utc: "2026-02-01T00:00:00Z" },
+    { ...studyRow(2), status: "Missed", pastStudyLabel: "Missed", start_datetime_utc: "2026-01-01T00:00:00Z" },
+    { ...studyRow(3), status: "Active" },
+    { ...studyRow(8), status: "Missed", pastStudyLabel: "Past", start_datetime_utc: null },
+  ];
+  const before = JSON.stringify(studies);
+  const ids = (rows) => rows.map(({ study }) => study.id);
+  assert.deepEqual(ids(selectRows(studies, "Missed")), [5, 2, 8]);
+  assert.deepEqual(ids(selectRows(studies, "Missed", "oldest")), [2, 5, 8]);
+  assert.deepEqual(ids(selectRows(studies, "Missed", "newest")), [5, 2, 8]);
+  assert.deepEqual(ids(selectRows(studies, "Missed", "number")), [5, 2, 8]);
+  const filtered = selectRows(studies, "Missed", "oldest", "Missed");
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].number, 2);
+  assert.equal(filtered[0].color, selectRows(studies, "Missed")[1].color);
+  assert.deepEqual(selectRows(studies, "Missed", "default", "Not Applicable"), []);
+  assert.equal(JSON.stringify(studies), before);
+});
+
+test("Iteration 4 decoration uses all four stable tones without adjacent repeats in the default grid", () => {
+  const { selectRows } = createDashboardHarness();
+  const rows = selectRows(Array.from({ length: 24 }, (_, i) => ({ ...studyRow(i + 1), status: "Active" })), "Active");
+  assert.equal(new Set(rows.map((r) => r.color)).size, 4);
+  rows.forEach((row, i) => {
+    if (i > 0) assert.notEqual(row.color, rows[i - 1].color);
+    if (i > 1) assert.notEqual(row.color, rows[i - 2].color);
+  });
+});
+
+test("category controls update the rendered results and clear an empty status filter", () => {
+  const state = { default: "default", "All statuses": "All statuses" };
+  const { StudyDashboard } = loadModule("src/components/StudyDashboard.tsx", {
+    react: { ...require("react"), useState: (initial) => [state[initial], (value) => { state[initial] = value; }] },
+    "@/components/LocalDateTime": loadModule("src/components/LocalDateTime.tsx"),
+    "./StudyCards.module.css": { default: { cards: "study-cards-scope", legend: "study-status-legend", controls: "study-controls" } },
+  });
+  const studies = [
+    { ...studyRow(1), status: "Missed", pastStudyLabel: "Past", start_datetime_utc: "2026-02-01T00:00:00Z" },
+    { ...studyRow(2), status: "Missed", pastStudyLabel: "Missed", start_datetime_utc: "2026-01-01T00:00:00Z" },
+  ];
+  const render = () => StudyDashboard({ studies, category: "Missed" });
+  const nodes = (tree) => !tree || typeof tree !== "object" ? [] : [tree, ...require("react").Children.toArray(tree.props?.children).flatMap(nodes)];
+  let tree = render();
+  const selects = nodes(tree).filter((node) => node.type === "select");
+  selects[1].props.onChange({ target: { value: "Not Applicable" } });
+  let html = renderToStaticMarkup(render());
+  assert.match(html, /0 of 2 studies/);
+  assert.match(html, /Total Studies: 2/);
+  assert.match(html, /No studies match this status/);
+  assert.doesNotMatch(html, /class="progress-card-status"/);
+  nodes(render()).find((node) => node.type === "button").props.onClick();
+  tree = render();
+  nodes(tree).find((node) => node.type === "select").props.onChange({ target: { value: "oldest" } });
+  html = renderToStaticMarkup(render());
+  assert.match(html, /2 of 2 studies/);
+  assert.ok(html.indexOf("Study 2") < html.indexOf("Study 1"));
+  assert.doesNotMatch(html, /Clear filter/);
+});
+
+
+test("category controls have concise text, accessible labels and centered date arrows", () => {
+  const dashboard = createDashboardHarness();
+  const html = dashboard.render([{ ...studyRow(1), status: "Active" }], "Active");
+  assert.match(html, /aria-label="Sort studies"/);
+  assert.match(html, /aria-label="Filter by status"/);
+  assert.match(html, /value="default" selected="">Sort by/);
+  assert.match(html, />Newest</);
+  assert.match(html, />Oldest</);
+  assert.match(html, /role="status">1 of 1 studies/);
+  assert.doesNotMatch(html, /Showing |<label|Current order|Newest first|Oldest first/);
+  assert.match(html, /grid-template-columns:minmax\(0, 1fr\) 18px minmax\(0, 1fr\)/);
+  assert.match(html, /align-self:start;justify-self:center;margin-top:1.65rem/);
+});
+
+test("category header stays before the scroll region and cannot take its viewport height", async () => {
+  const scenario = createScenario({ answered: [1, 2], studies: Array.from({ length: 47 }, (_, i) => studyRow(i + 1, {
+    start_datetime_utc: "2020-01-01T00:00:00Z", end_datetime_utc: "2020-02-01T00:00:00Z",
+  })) });
+  const html = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "missed" }) }));
+  assert.match(html, /class="progress-page category-page-scope" style="height:100dvh;min-height:0"/);
+  assert.ok(html.indexOf('<nav class="account-navigation') < html.indexOf('<main id="home-content"'));
+  assert.match(html, /class="account-navigation[^\"]*"[^>]*style="[^"]*flex:0 0 auto;position:relative;inset:auto;height:auto/);
+  assert.match(html, /class="account-menu-position category-account-scope" style="position:relative;inset:auto;padding:0;min-width:0"/);
+  assert.match(html, /Total Studies: 47/);
+  assert.match(html, /47 of 47 studies/);
+  assert.match(html, /Possible study statuses/);
+  assert.equal([...html.matchAll(/class="progress-card-status"/g)].length, 47);
+  assert.equal([...html.matchAll(/class="account-navigation /g)].length, 1);
+  const css = readFileSync("src/components/CategoryPage.module.css", "utf8");
+  assert.match(css, /:global\(body\):has\(:global\(#home-root\)\.page\) \{ padding-top: 0/);
+  assert.match(css, /flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto/);
+  assert.doesNotMatch(css, /position:\s*(fixed|absolute)|margin[^;]*-\d/);
+  const globalCss = readFileSync("src/app/globals.css", "utf8");
+  assert.doesNotMatch(globalCss, /body\s+:is\(:has\(/);
 });

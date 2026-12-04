@@ -19,7 +19,9 @@ function loadModule(path, imports = {}) {
   });
   const loadedModule = { exports: {} };
   new Function("require", "module", "exports", outputText)(
-    (name) => Object.hasOwn(imports, name) ? imports[name] : require(name),
+    (name) => Object.hasOwn(imports, name) ? imports[name] : name.endsWith("CategoryPage.module.css")
+      ? { default: { page: "category-page-scope", navigation: "category-navigation-scope", account: "category-account-scope" } }
+      : require(name),
     loadedModule,
     loadedModule.exports
   );
@@ -559,8 +561,16 @@ test("the shared account menu places Settings directly above Sign out", () => {
   });
   const html = renderToStaticMarkup(createElement(AccountMenu, { displayName: "Test Participant", signOutAction: async () => {} }));
   assert.ok(html.includes('href="/settings"'));
+  assert.ok(html.includes('class="account-menu-position"') && html.includes('class="account-menu-trigger"'));
+  assert.ok(html.includes("Account</span>") && html.includes('aria-expanded="true"'));
+  assert.ok(html.includes("top-full") && !html.includes("bottom-16"));
   assert.ok(html.indexOf("Settings</a>") < html.indexOf("Sign out"));
   assert.ok(html.includes('href="/terms"') && html.includes("Policies &amp; terms"));
+  const category = renderToStaticMarkup(createElement(AccountMenu, { displayName: "Test Participant", signOutAction: async () => {}, showProgressBack: true }));
+  assert.match(category, /<nav class="account-navigation category-navigation-scope" aria-label="Participant navigation"/);
+  assert.match(category, /<a[^>]*href="\/"[^>]*class="progress-back"/);
+  assert.ok(category.indexOf("Back to My Progress") < category.indexOf('id="account-menu-root"'));
+  assert.ok(!html.includes("Back to My Progress"));
 });
 
 test("native action resets are cancelled so controlled notification choices remain visible", () => {
