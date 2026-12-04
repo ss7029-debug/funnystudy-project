@@ -2,15 +2,13 @@ import { NextResponse } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { normalizeRelativePath } from "@/lib/url";
+import { getAuthOrigin } from "@/lib/auth-origin";
 
 export async function POST(request: Request) {
   const formData = await request.formData();
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const requestUrl = new URL(request.url);
-  const origin =
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    `${requestUrl.protocol}//${requestUrl.host}`;
+  const origin = getAuthOrigin(request);
   const next = normalizeRelativePath(formData.get("next")?.toString());
   const redirectTo = new URL("/auth/callback", origin);
 

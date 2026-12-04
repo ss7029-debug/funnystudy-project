@@ -8,10 +8,9 @@ NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
 # or NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=...
-# Optional but recommended for OAuth redirects:
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+# NEXT_PUBLIC_SITE_URL is legacy configuration; auth no longer uses it.
 ```
-Ensure Google OAuth is enabled in Supabase and the redirect URL `http://localhost:3000/auth/callback` is added.
+Ensure Google OAuth is enabled in Supabase and the permitted Redirect URLs include `http://localhost:3002/auth/callback` and `https://samra-funny-study-semester-project.vercel.app/auth/callback`.
 
 2) Install and run:
 ```
@@ -22,8 +21,11 @@ npm run dev
 The app redirects unauthenticated users to `/login`, offers “Sign in with Google”, and lands on a protected Hello World page after login. Sessions are maintained via Supabase SSR helpers and the Next.js proxy.
 
 ### OAuth redirect behavior
-- The `/auth/login` handler sends Supabase a clean callback URL (`/auth/callback`) with no query params so it matches the allowlist exactly. The `next` path is stored in a temporary cookie and read in `/auth/callback` before redirecting to the final page. The callback route uses `NEXT_PUBLIC_SITE_URL` for the post-login redirect origin in deployed environments because Amplify SSR can report an internal localhost origin while handling `/auth/callback`.
-- Ensure the Supabase Redirect URLs include the exact callback paths you use (e.g., `http://localhost:3000/auth/callback`, `https://localhost:3000/auth/callback`, plus production callbacks). If you add query params to the allowlist in Supabase, keep them consistent.
+- Both `/auth/login` and `/auth/callback` use `src/lib/auth-origin.ts`. Local development uses the actual loopback request origin, including port 3002. Vercel production always uses `https://samra-funny-study-semester-project.vercel.app`, including when the server sees an internal localhost URL.
+- `NEXT_PUBLIC_SITE_URL` does not control authentication redirects. A stale localhost value cannot override production, and an arbitrary Host/forwarded-host header cannot choose a redirect destination. Changing the approved production domain requires updating the explicit origin in the shared helper.
+- Preview deployments accept only their exact `VERCEL_URL` / `VERCEL_BRANCH_URL` hostnames supplied by Vercel, using HTTPS. Other Vercel projects and malformed headers are not trusted. Preview callbacks would also need Supabase allowlisting before use; this does not resume the paused archive work.
+- The OAuth callback URL remains `/auth/callback` with no query parameters. The existing temporary `login_next` cookie retains the destination, and notification preferences, demographics, and profile completion continue as before.
+- Supabase's permitted Redirect URLs must contain the exact local and production callbacks above. The local Settings fixture continues to use its own loopback origin. No environment-value or Supabase-setting changes are required by this code fix.
 
 ## Deploy on AWS
 
@@ -53,12 +55,13 @@ Amplify must rebuild after environment values change. The root `amplify.yml`
 writes all `NEXT_PUBLIC_*` Amplify environment variables into `.env.production`
 before `next build` so they are available to the Next.js SSR runtime. The build
 fails early if the required site/auth variables are missing from the selected
-Amplify app or branch. Keep `NEXT_PUBLIC_SITE_URL` set per branch; the OAuth
-callback uses it for post-login redirects instead of trusting Amplify SSR
-request origins.
+Amplify app or branch. These are legacy upstream deployment instructions: the
+build spec still requires `NEXT_PUBLIC_SITE_URL`, but this semester project now
+uses the validated authentication origin policy documented above. Additional
+production domains would require an explicit update to that policy.
 
-Add the deployed `/auth/callback` URLs in Google OAuth and Supabase auth
-settings. This app does not use a Supabase service-role key; all Supabase
+Keep the app callback URLs permitted in Supabase Auth; this fix does not
+change the Google provider configuration. This app does not use a Supabase service-role key; all Supabase
 requests should use the logged-in user's JWT.
 
 

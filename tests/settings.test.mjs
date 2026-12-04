@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+const authOriginModule = loadModule("src/lib/auth-origin.ts");
 
 function loadModule(path, imports = {}) {
   const { outputText } = ts.transpileModule(readFileSync(path, "utf8"), {
@@ -19,7 +20,7 @@ function loadModule(path, imports = {}) {
   });
   const loadedModule = { exports: {} };
   new Function("require", "module", "exports", outputText)(
-    (name) => Object.hasOwn(imports, name) ? imports[name] : name.endsWith("CategoryPage.module.css")
+    (name) => Object.hasOwn(imports, name) ? imports[name] : name === "@/lib/auth-origin" ? authOriginModule : name.endsWith("CategoryPage.module.css")
       ? { default: { page: "category-page-scope", navigation: "category-navigation-scope", account: "category-account-scope" } }
       : require(name),
     loadedModule,
@@ -675,7 +676,7 @@ test("accepted site terms keep the clean OAuth callback and do not write notific
   const previousGoogle = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const previousSite = process.env.NEXT_PUBLIC_SITE_URL;
   process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = "fixture-google-client";
-  process.env.NEXT_PUBLIC_SITE_URL = "https://fixture.test";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3002";
   const options = [];
   const calls = [];
   const cookies = [];
@@ -696,7 +697,7 @@ test("accepted site terms keep the clean OAuth callback and do not write notific
     assert.equal(result.status, 303);
     assert.equal(result.location, "https://accounts.google.test/authorize");
     assert.deepEqual(options, [{ allowCookieWrite: true, autoRefreshToken: false }]);
-    assert.deepEqual(calls, [{ provider: "google", options: { redirectTo: "https://fixture.test/auth/callback", queryParams: { client_id: "fixture-google-client" } } }]);
+    assert.deepEqual(calls, [{ provider: "google", options: { redirectTo: `${authOriginModule.PRODUCTION_AUTH_ORIGIN}/auth/callback`, queryParams: { client_id: "fixture-google-client" } } }]);
     assert.equal(cookies.length, 1);
     assert.equal(cookies[0].name, "login_next");
     assert.equal(cookies[0].value, "/study/42");
@@ -704,5 +705,71 @@ test("accepted site terms keep the clean OAuth callback and do not write notific
   } finally {
     if (previousGoogle === undefined) delete process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID; else process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = previousGoogle;
     if (previousSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL; else process.env.NEXT_PUBLIC_SITE_URL = previousSite;
+  }
+});
+
+test("auth origins keep local development local and production on the approved domain", () => {
+  const { getAuthOrigin, PRODUCTION_AUTH_ORIGIN: production } = authOriginModule;
+  for (const origin of ["http://localhost:3002", "http://127.0.0.1:3014", "http://[::1]:3002"]) {
+    assert.equal(getAuthOrigin(new Request(`${origin}/auth/login`), { NODE_ENV: "development", NEXT_PUBLIC_SITE_URL: production }), origin);
+  }
+  for (const environment of [
+    { NODE_ENV: "production" },
+    { VERCEL: "1" },
+    { VERCEL_ENV: "production", VERCEL_URL: "other-deployment.vercel.app" },
+  ]) {
+    for (const siteUrl of ["http://localhost:3002", "https://evil.test", "not-a-url", undefined]) {
+      for (const requestUrl of ["http://localhost:3000/auth/callback", `${production}/auth/callback`, "https://evil.test/auth/callback"]) {
+        const request = new Request(requestUrl, { headers: { "x-forwarded-host": "evil.test", "x-forwarded-proto": "http" } });
+        assert.equal(getAuthOrigin(request, { ...environment, NEXT_PUBLIC_SITE_URL: siteUrl }), production);
+      }
+    }
+  }
+  assert.equal(getAuthOrigin(new Request(`${production}/auth/login`, { headers: { "x-forwarded-host": "localhost:3002" } }), { NODE_ENV: "development" }), production);
+});
+
+test("preview origins accept only exact platform domains and reject malformed or forged hosts", () => {
+  const { getAuthOrigin, PRODUCTION_AUTH_ORIGIN: production } = authOriginModule;
+  const preview = "https://funnystudy-build-fixture.vercel.app";
+  const branch = "https://funnystudy-git-fixture.vercel.app";
+  const environment = { NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "preview", VERCEL_URL: new URL(preview).hostname, VERCEL_BRANCH_URL: new URL(branch).hostname };
+  assert.equal(getAuthOrigin(new Request(`${preview}/auth/callback`), environment), preview);
+  for (const trusted of [preview, branch, production]) {
+    assert.equal(getAuthOrigin(new Request("http://localhost:3000/auth/login", { headers: { "x-forwarded-host": new URL(trusted).hostname, "x-forwarded-proto": "https" } }), environment), trusted);
+  }
+  for (const host of ["evil.test", "other-project.vercel.app", "localhost:3002", "127.0.0.1", "999.999.999.999", "funnystudy-git-fixture.vercel.app.evil.test", "funnystudy-git-fixture.vercel.app@evil.test", "funnystudy-git-fixture.vercel.app,evil.test", "funnystudy-git-fixture.vercel.app/path", "funnystudy-git-fixture.vercel.app:444"]) {
+    assert.equal(getAuthOrigin(new Request("http://localhost:3000/auth/login", { headers: { "x-forwarded-host": host, "x-forwarded-proto": "https" } }), environment), preview);
+  }
+  assert.equal(getAuthOrigin(new Request("http://localhost:3000/auth/login", { headers: { "x-forwarded-host": new URL(branch).hostname, "x-forwarded-proto": "http" } }), environment), preview);
+  assert.equal(getAuthOrigin(new Request("https://untrusted.vercel.app/auth/callback"), { VERCEL_ENV: "preview", VERCEL_URL: "localhost:3002", VERCEL_BRANCH_URL: "https://evil.test" }), production);
+  assert.equal(getAuthOrigin(new Request("https://untrusted.vercel.app/auth/callback"), { VERCEL_ENV: "preview" }), production);
+});
+
+test("login sends local and production callbacks using the same validated policy", async () => {
+  const previousGoogle = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = "fixture-google-client";
+  try {
+    for (const [requestOrigin, environment, expectedOrigin] of [
+      ["http://localhost:3002", { NODE_ENV: "development" }, "http://localhost:3002"],
+      ["http://localhost:3000", { NODE_ENV: "production", VERCEL_ENV: "production" }, authOriginModule.PRODUCTION_AUTH_ORIGIN],
+      [authOriginModule.PRODUCTION_AUTH_ORIGIN, { VERCEL: "1" }, authOriginModule.PRODUCTION_AUTH_ORIGIN],
+    ]) {
+      const calls = [];
+      const { POST } = loadModule("src/app/auth/login/route.ts", {
+        "@/lib/auth-origin": { getAuthOrigin: (request) => authOriginModule.getAuthOrigin(request, { ...environment, NEXT_PUBLIC_SITE_URL: "http://localhost:3002" }) },
+        "@/lib/url": urls,
+        "@/lib/supabase/server": { createClient: async () => ({ auth: { signInWithOAuth: async (call) => { calls.push(call); return { data: { url: "https://provider.example.test/authorize" }, error: null }; } } }) },
+        "next/server": { NextResponse: { redirect: (url, status) => ({ location: String(url), status, cookies: { set() {} } }) } },
+      });
+      const rejected = await POST(new Request(`${requestOrigin}/auth/login`, { method: "POST", body: new URLSearchParams({ next: "/study/42" }) }));
+      assert.equal(new URL(rejected.location).origin, expectedOrigin);
+      assert.equal(calls.length, 0);
+      const result = await POST(new Request(`${requestOrigin}/auth/login`, { method: "POST", body: new URLSearchParams({ site_terms: "on", next: "/study/42" }) }));
+      assert.equal(result.status, 303);
+      assert.equal(calls[0].options.redirectTo, `${expectedOrigin}/auth/callback`);
+      assert.equal(new URL(calls[0].options.redirectTo).search, "");
+    }
+  } finally {
+    if (previousGoogle === undefined) delete process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID; else process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = previousGoogle;
   }
 });

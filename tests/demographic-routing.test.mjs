@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+const authOriginModule = loadModule("src/lib/auth-origin.ts");
 
 // Exercise the real server pages and survey loader with controlled auth/data.
 // Transpilation keeps this test independent of a running Next.js server or DB.
@@ -21,7 +22,7 @@ function loadModule(path, imports = {}) {
   });
   const loadedModule = { exports: {} };
   new Function("require", "module", "exports", outputText)(
-    (name) => Object.hasOwn(imports, name) ? imports[name] : name.endsWith("CategoryPage.module.css")
+    (name) => Object.hasOwn(imports, name) ? imports[name] : name === "@/lib/auth-origin" ? authOriginModule : name.endsWith("CategoryPage.module.css")
       ? { default: { page: "category-page-scope", navigation: "category-navigation-scope", account: "category-account-scope" } }
       : require(name),
     loadedModule,
@@ -254,7 +255,7 @@ function createScenario({
   answered = [], skipped, user = true, loadError = false,
   studies = [], studyLoadError = false,
   participations = [], participationLoadError = false,
-  notificationPreferences = {}, notificationSkips, profileLoadError = false, exchangeError = false,
+  notificationPreferences = {}, notificationSkips, profileLoadError = false, exchangeError = false, authOriginEnvironment,
 } = {}) {
   const dashboard = createDashboardHarness();
   const cookieValues = new Map();
@@ -337,6 +338,7 @@ function createScenario({
     "next/server": { NextResponse: { redirect: (url, status) => ({ url, status, cookies: { set() {} } }) } },
     "@/lib/supabase/server": { createClient: async () => client },
     "@/lib/study-participation": participationModule,
+    "@/lib/auth-origin": { getAuthOrigin: (request) => authOriginModule.getAuthOrigin(request, authOriginEnvironment) },
     "@/lib/url": urls,
     "@/lib/account-settings": settingsModule,
     "@/lib/demographic-skips": skips,
@@ -1139,4 +1141,34 @@ test("category header stays before the scroll region and cannot take its viewpor
   assert.doesNotMatch(css, /position:\s*(fixed|absolute)|margin[^;]*-\d/);
   const globalCss = readFileSync("src/app/globals.css", "utf8");
   assert.doesNotMatch(globalCss, /body\s+:is\(:has\(/);
+});
+
+test("callback preserves local and production origins through onboarding, success and failure", async (t) => {
+  t.mock.method(console, "error", () => {});
+  for (const [requestOrigin, authOriginEnvironment, expectedOrigin] of [
+    ["http://localhost:3002", { NODE_ENV: "development" }, "http://localhost:3002"],
+    ["http://localhost:3000", { NODE_ENV: "production", VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: "http://localhost:3002" }, authOriginModule.PRODUCTION_AUTH_ORIGIN],
+    [authOriginModule.PRODUCTION_AUTH_ORIGIN, { VERCEL: "1", NEXT_PUBLIC_SITE_URL: "https://evil.test" }, authOriginModule.PRODUCTION_AUTH_ORIGIN],
+  ]) {
+    for (const [options, expectedPath] of [
+      [{ answered: [1, 2] }, "/study/42"],
+      [{ answered: [] }, "/demographics"],
+      [{ answered: [1, 2], notificationPreferences: { notify_new_study_email: null } }, "/notification-preferences"],
+      [{ answered: [1, 2], exchangeError: true }, "/login"],
+    ]) {
+      const scenario = createScenario({ ...options, authOriginEnvironment });
+      scenario.cookieValues.set("login_next", "/study/42");
+      const result = await scenario.callback(new Request(`${requestOrigin}/auth/callback?code=fixture-code`, { headers: { "x-forwarded-host": "evil.test", "x-forwarded-proto": "http" } }));
+      assert.equal(result.status, 303);
+      assert.equal(result.url.origin, expectedOrigin);
+      assert.equal(result.url.pathname, expectedPath);
+      if (["/demographics", "/notification-preferences"].includes(expectedPath)) assert.equal(result.url.searchParams.get("next"), "/study/42");
+    }
+    for (const next of ["//evil.test", "/\\evil.test", "https://evil.test/", "/study/42"]) {
+      const scenario = createScenario({ answered: [1, 2], authOriginEnvironment });
+      const result = await scenario.callback(new Request(`${requestOrigin}/auth/callback?next=${encodeURIComponent(next)}`));
+      assert.equal(result.url.origin, expectedOrigin);
+      assert.equal(result.url.pathname, next === "/study/42" ? next : "/");
+    }
+  }
 });
