@@ -1,6 +1,6 @@
 /* Category-only layout. The homepage and other account-menu pages keep their layout. */
 :global(body):has(:global(#home-root).page) { padding-top: 0; }
-:global(#home-root).page { height: 100dvh; min-height: 0; width: 100%; }
+:global(#home-root).page { height: 100dvh; min-height: 0; width: 100%; --progress-paper: var(--progress-yellow); }
 .page > :global(.progress-scroll) { flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; }
 .navigation {
   display: flex;
@@ -32,8 +32,17 @@
   line-height: 1.25;
   white-space: nowrap;
 }
+.navigation > header { width: 100%; flex-wrap: wrap; }
+.navigation:has(> header) { padding: 0; }
+.navigation > header :global(.progress-back) {
+  margin-inline-start: auto;
+  border-color: var(--progress-border);
+  background: var(--progress-paper);
+  color: var(--progress-ink);
+}
 .navigation :global(.progress-back) svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .navigation :is(a, button):focus-visible { outline: 3px solid var(--account-ink); outline-offset: 3px; }
+.navigation > header :is(a, button):focus-visible { outline-color: var(--progress-ink); }
 @media (max-width: 30rem) {
   .navigation { padding-inline: 1rem; }
   .navigation :is(:global(.progress-back), :global(.account-menu-trigger)) { padding-inline: .5rem; gap: .25rem; font-size: .8rem; }

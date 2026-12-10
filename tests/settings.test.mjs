@@ -192,6 +192,7 @@ function createScenario({ signedIn = true, readError = false, writeError = false
     "@/lib/supabase/server": { createClient: async (options) => { clientOptions.push(options); return client; } },
     "@/app/profile-actions": { signOut: async () => {} },
     "@/components/AccountMenu": { AccountMenu: () => null },
+    "@/components/ParticipantSidebar": { ParticipantSidebar: () => null },
   };
   const actions = loadModule("src/app/settings/actions.ts", imports);
   const form = loadModule("src/components/SettingsForm.tsx", {
@@ -215,7 +216,7 @@ function createScenario({ signedIn = true, readError = false, writeError = false
     rows, requests, invalidations, clientOptions, user, phoneRequests,
     save: (data) => actions.updateAccountSettings(settingsModule.INITIAL_SETTINGS_STATE, data),
     savePhone: (data) => phoneActions.updatePhoneNumber(phoneModule.phoneSettingsForUser(user), data),
-    render: async () => renderToStaticMarkup(await page.default()),
+    render: async () => renderToStaticMarkup(await page.default({})),
   };
 }
 
@@ -569,7 +570,7 @@ test("the shared account menu places Settings directly above Sign out", () => {
   assert.ok(html.includes('href="/terms"') && html.includes("Policies &amp; terms"));
   const category = renderToStaticMarkup(createElement(AccountMenu, { displayName: "Test Participant", signOutAction: async () => {}, showProgressBack: true }));
   assert.match(category, /<nav class="account-navigation category-navigation-scope" aria-label="Participant navigation"/);
-  assert.match(category, /<a[^>]*href="\/"[^>]*class="progress-back"/);
+  assert.match(category, /<a[^>]*href="\/\?view=progress"[^>]*class="progress-back"/);
   assert.ok(category.indexOf("Back to My Progress") < category.indexOf('id="account-menu-root"'));
   assert.ok(!html.includes("Back to My Progress"));
 });
@@ -629,8 +630,14 @@ test("policy pages are public without an Auth lookup and neighboring routes stay
   assert.equal(authLookups, 11);
   const policyPageModule = loadModule("src/components/PolicyPage.tsx", { "next/link": { default: Link }, "./PolicyLinks": policyLinksModule });
   for (const path of policies) {
-    const page = loadModule(`src/app/${path}/page.tsx`, { "next/link": { default: Link }, "@/components/PolicyPage": policyPageModule });
-    const html = renderToStaticMarkup(page.default());
+    const page = loadModule(`src/app/${path}/page.tsx`, {
+      "next/link": { default: Link },
+      "@/components/PolicyPage": policyPageModule,
+      "@/components/ParticipantSidebar": { ParticipantSidebar: () => null },
+      "@/app/profile-actions": { signOut: async () => {} },
+      "@/lib/participant-nav-profile": { getParticipantNavProfile: async () => assert.fail("Public policy requested a profile") },
+    });
+    const html = renderToStaticMarkup(await page.default({}));
     assert.ok(html.includes("Sparkling Javascript, Inc."));
     assert.ok(html.includes("michael@sparklingjavascript.com"));
     for (const destination of policies) assert.ok(html.includes(`href="/${destination}"`));

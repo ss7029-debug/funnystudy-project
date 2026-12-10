@@ -66,7 +66,7 @@ export function SettingsForm({ initialSettings }: { initialSettings: AccountSett
         </div>
       </fieldset>
 
-      <fieldset disabled={pending} className="space-y-3 disabled:opacity-70">
+      <fieldset id="notification-preferences" disabled={pending} className="scroll-mt-4 space-y-3 disabled:opacity-70">
         <legend className="text-lg font-semibold">New study notifications</legend>
         <p className="text-sm leading-6 text-[var(--muted)]">
           Email, text, and phone reminders arrive daily at noon Eastern while a public study is available for you to finish.

@@ -1,0 +1,160 @@
+.fixed {
+  position: fixed;
+  z-index: 50;
+  inset-block-start: calc(1rem + env(safe-area-inset-top, 0px));
+  inset-inline-start: max(1rem, env(safe-area-inset-left, 0px));
+}
+
+.menuButton {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border: 0;
+  color: var(--sidebar-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.menuButton svg {
+  width: 1.875rem;
+  height: 1.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--sidebar-ink);
+}
+
+.dialog::backdrop {
+  background: var(--sidebar-scrim);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.5rem;
+  width: min(calc(100% - 2rem), 22rem);
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem
+    max(1.25rem, env(safe-area-inset-bottom, 0px)) max(1.25rem, env(safe-area-inset-left, 0px));
+  background: var(--sidebar-surface);
+  box-shadow: .5rem 0 2rem rgb(45 48 89 / .16);
+}
+
+.links { display: grid; gap: .35rem; }
+.links a {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-height: 2.875rem;
+  padding: .65rem .8rem;
+  border-radius: .75rem;
+  font-weight: 550;
+}
+
+.links a[aria-current="page"] { background: var(--sidebar-active); font-weight: 700; }
+.links a:hover, .utilities button:hover, .themeOptions button:hover { background: var(--sidebar-hover); }
+.links svg { width: 1.375rem; height: 1.375rem; flex: none; }
+.utilities svg { width: 2rem; height: 2rem; }
+
+.footer { margin-block-start: auto; display: flex; flex-direction: column; gap: .75rem; }
+.utilities { display: flex; justify-content: space-between; gap: .75rem; order: 1; }
+.utilities button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sidebar-utility);
+  cursor: pointer;
+}
+
+.utilities button[aria-expanded="true"], .themeOptions button[aria-pressed="true"] {
+  background: var(--sidebar-active);
+}
+
+.panel {
+  padding: .9rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.panel form { margin-block-start: .75rem; }
+.dialog .signOut { padding: .55rem .85rem; border-radius: .55rem; background: var(--sidebar-ink); color: var(--sidebar-action-text); }
+.dialog .signOut:hover { background: var(--sidebar-action-hover); }
+.themeOptions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.themeOptions button {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 2.75rem;
+  padding: .4rem .5rem;
+  border-radius: .5rem;
+  cursor: pointer;
+}
+
+.menuButton:focus-visible, .dialog :is(a, button):focus-visible {
+  outline: 2px solid var(--sidebar-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog { transition: display 220ms allow-discrete, overlay 220ms allow-discrete; }
+  .drawer { transform: translateX(-100%); transition: transform 220ms ease; }
+  .dialog[open] .drawer { transform: translateX(0); }
+  .dialog::backdrop {
+    opacity: 0;
+    transition: opacity 220ms ease, display 220ms allow-discrete, overlay 220ms allow-discrete;
+  }
+  .dialog[open]::backdrop { opacity: 1; }
+
+  @starting-style {
+    .dialog[open] .drawer { transform: translateX(-100%); }
+    .dialog[open]::backdrop { opacity: 0; }
+  }
+}
+.navigation {
+  --sidebar-surface: #fff7dc;
+  --sidebar-ink: #2d3059;
+  --sidebar-active: #fbe89d;
+  --sidebar-hover: #f6eac3;
+  --sidebar-utility: #f3e5bf;
+  --sidebar-border: rgb(45 48 89 / .23);
+  --sidebar-action-text: #fff;
+  --sidebar-action-hover: #22254a;
+  --sidebar-scrim: rgb(45 48 89 / .35);
+}
+
+:global(:root[data-theme="dark"]) .navigation {
+  --sidebar-surface: #252948;
+  --sidebar-ink: #fbe89d;
+  --sidebar-active: #494567;
+  --sidebar-hover: #3a3d61;
+  --sidebar-utility: #373b5d;
+  --sidebar-border: rgb(251 232 157 / .3);
+  --sidebar-action-text: #1d203b;
+  --sidebar-action-hover: #ffefb8;
+  --sidebar-scrim: rgb(10 12 27 / .65);
+}
+

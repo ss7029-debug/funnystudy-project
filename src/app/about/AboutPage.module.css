@@ -1,0 +1,71 @@
+.page {
+  --about-card: #fff7dc;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+:global(:root[data-theme="dark"]) .page {
+  --about-card: #252948;
+}
+
+.scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1.25rem, 4.5vh, 3.5rem)
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(2rem, env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
+}
+
+.content {
+  width: min(100%, 46rem);
+  margin-inline: auto;
+}
+
+.intro {
+  margin-block-end: clamp(1.5rem, 4vw, 2.5rem);
+  text-align: center;
+}
+
+.intro h1 {
+  margin-block-end: .6rem;
+  font-size: clamp(2.5rem, 6vw, 4.75rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.045em;
+}
+
+.intro p {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+
+.cards {
+  display: grid;
+  gap: clamp(.85rem, 2.25vw, 1.25rem);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(.85rem, 3vw, 1.5rem);
+  padding: clamp(1rem, 3.5vw, 1.75rem);
+  border-radius: 1.25rem;
+  background: var(--about-card);
+}
+
+.card .cardIcon {
+  width: clamp(2rem, 5.5vw, 2.75rem);
+  height: auto;
+}
+
+.card h2 {
+  margin-block-end: .35rem;
+  font-size: clamp(1.125rem, 2.7vw, 1.45rem);
+  font-weight: 750;
+}
+
+.card p {
+  font-size: clamp(.95rem, 1.9vw, 1.0625rem);
+  line-height: 1.6;
+}

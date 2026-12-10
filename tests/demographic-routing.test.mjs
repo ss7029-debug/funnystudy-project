@@ -344,6 +344,8 @@ function createScenario({
     "@/lib/demographic-skips": skips,
     "@/app/profile-actions": { signOut: async () => {} },
     "@/components/StudyDashboard": { StudyDashboard: dashboard.Component },
+    "@/components/ProgressMap.module.css": { default: { page: "progress-map-scope" } },
+    "@/components/WelcomeHome.module.css": { default: { palette: "welcome-palette" } },
     "@/components/AccountMenu": accountMenuModule,
     "@/components/LocalDateTime": loadModule("src/components/LocalDateTime.tsx"),
     "@/components/CompleteProfileForm": { CompleteProfileForm: NullComponent },
@@ -371,9 +373,20 @@ function createScenario({
       "@/lib/study-stats": statsModule,
     }),
   });
+  imports["@/components/ParticipantSidebar"] = loadModule("src/components/ParticipantSidebar.tsx", {
+    "./SubmitButton": { SubmitButton: NullComponent },
+    "./theme/ThemeProvider": { useTheme: () => ({ theme: "light", resolvedTheme: "light", setTheme() {} }) },
+    "./theme/ThemeSelector": { THEME_OPTIONS: [] },
+    "./ParticipantSidebar.module.css": { default: {} },
+  });
+  imports["@/components/WelcomeHome"] = loadModule("src/components/WelcomeHome.tsx", {
+    "./WelcomeHome.module.css": { default: { page: "welcome-page" } },
+  });
+  const home = loadModule("src/app/page.tsx", imports).default;
   return {
     dashboard,
-    home: loadModule("src/app/page.tsx", imports).default,
+    home,
+    progress: () => home({ searchParams: Promise.resolve({ view: "progress" }) }),
     study: loadModule("src/app/study/[studyId]/page.tsx", imports).default,
     activeStudies: (now) => studiesModule.fetchPublicActiveStudyIdentities(client, now),
     survey: loadModule("src/app/demographics/page.tsx", imports).default,
@@ -402,17 +415,26 @@ test("only unanswered questions appear when no study is active", async () => {
   assert.deepEqual(page.props.children.props.questions.map((question) => question.id), ["2"]);
 });
 
-test("completed demographics lead to the empty progress map instead of stats", async () => {
+test("welcome follows onboarding and links to About without loading studies itself", async () => {
   const scenario = createScenario({ answered: [1, 2] });
-  const html = renderToStaticMarkup(await scenario.home({}));
-  assert.match(html, /id="my-progress-heading"/);
-  assert.doesNotMatch(html, /Your Study Stats/);
+  const welcome = renderToStaticMarkup(await scenario.home({}));
+  assert.match(welcome, /<h1>Welcome!<\/h1>/);
+  assert.match(welcome, /href="\/about"[^>]*>Explore FunnyStudy/);
+  assert.match(welcome, /aria-current="page" href="\/"/);
+  assert.match(welcome, /href="\/\?view=progress"[^>]*>/);
+  assert.match(welcome, /href="\/settings\?section=notifications#notification-preferences"/);
+  assert.match(welcome, /aria-label="Open navigation"/);
+  assert.doesNotMatch(welcome, /Study categories|Your Study Stats/);
+  assert.equal(scenario.studyLoads, 0);
+  const progress = renderToStaticMarkup(await scenario.progress());
+  assert.match(progress, /id="my-progress-heading"/);
+  assert.doesNotMatch(progress, /<h1>Welcome!<\/h1>/);
 });
 
 test("answering one question and skipping the other does not create a redirect loop", async () => {
   const scenario = createScenario({ answered: [1], skipped: skips.encodeDemographicSkips(profileId, ["2"]) });
   await assert.rejects(scenario.survey({}), (error) => error instanceof Redirect && error.path === "/");
-  assert.match(renderToStaticMarkup(await scenario.home({})), /id="my-progress-heading"/);
+  assert.match(renderToStaticMarkup(await scenario.home({})), /<h1>Welcome!<\/h1>/);
 });
 
 test("skipping some questions still prompts for other unanswered questions", async () => {
@@ -450,7 +472,7 @@ test("login prompts NULL notifications before demographics and preserves a direc
 test("a fresh successful login clears notification skips and asks skipped NULL choices again", async () => {
   const cookie = encodeURIComponent(JSON.stringify({ profileId, preferences: ["notify_new_study_email"] }));
   const scenario = createScenario({ answered: [1, 2], notificationSkips: cookie, notificationPreferences: { notify_new_study_email: null } });
-  assert.match(renderToStaticMarkup(await scenario.home({})), /id="my-progress-heading"/);
+  assert.match(renderToStaticMarkup(await scenario.home({})), /<h1>Welcome!<\/h1>/);
   const response = await scenario.callback(new Request("https://example.test/auth/callback?code=test-code"));
   assert.equal(response.url.pathname, "/notification-preferences");
   assert.equal(scenario.cookieValues.has("notification_skips"), false);
@@ -484,7 +506,7 @@ test("the login callback keeps unsafe or recursive next paths on the application
 test("unavailable survey data fails open without a survey/home redirect loop", async (t) => {
   t.mock.method(console, "error", () => {});
   const scenario = createScenario({ loadError: true });
-  assert.match(renderToStaticMarkup(await scenario.home({})), /id="my-progress-heading"/);
+  assert.match(renderToStaticMarkup(await scenario.home({})), /<h1>Welcome!<\/h1>/);
 });
 
 function studyRow(id, overrides = {}) {
@@ -509,7 +531,7 @@ test("home lists public studies across all dates after demographics and links to
       studyRow(6, { is_private: null }),
     ],
   });
-  const html = renderToStaticMarkup(await scenario.home({}));
+  const html = renderToStaticMarkup(await scenario.progress());
   assert.match(html, /id="my-progress-heading"/);
   assert.doesNotMatch(html, /<li(?: [^>]*)?>|href="\/study\//);
   const categoryHtml = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "active" }) }));
@@ -531,7 +553,7 @@ test("home lists public studies across all dates after demographics and links to
   assert.ok(scenario.captionLoads.every((scope) => scope.studyId === 1));
   const studyHtml = renderToStaticMarkup(page);
   assert.match(studyHtml, /No captions available for this study/);
-  assert.match(studyHtml, /href="\/"[^>]*>Back to studies<\/a>/);
+  assert.match(studyHtml, /href="\/\?view=progress"[^>]*>Back to studies<\/a>/);
   assert.doesNotMatch(studyHtml, /No studies available|No studies available/);
 });
 
@@ -543,7 +565,7 @@ test("only private studies leave all four progress-map counts at zero", async ()
       studyRow(2, { is_private: true }),
     ],
   });
-  const html = renderToStaticMarkup(await scenario.home({}));
+  const html = renderToStaticMarkup(await scenario.progress());
   assert.match(html, /aria-label="Study categories"/);
   assert.equal([...html.matchAll(/class="progress-node-count">0</g)].length, 4);
   assert.doesNotMatch(html, /href="\/study\//);
@@ -568,7 +590,7 @@ test("active study windows include their boundaries and allow an open start or e
 test("a failed study lookup shows a load error instead of claiming there are no active studies", async (t) => {
   t.mock.method(console, "error", () => {});
   const scenario = createScenario({ answered: [1, 2], studyLoadError: true });
-  const html = renderToStaticMarkup(await scenario.home({}));
+  const html = renderToStaticMarkup(await scenario.progress());
   assert.match(html, /couldn&#x27;t load studies/);
   assert.doesNotMatch(html, /No studies available/);
 });
@@ -588,7 +610,7 @@ test("home marks only the current user's started-and-ended studies Completed", a
       { profile_id: "someone-else", study_id: 3, started_at: "2026-10-01T12:00:00Z", ended_at: "2026-10-01T13:00:00Z" },
     ],
   });
-  const html = renderToStaticMarkup(await scenario.home({}));
+  const html = renderToStaticMarkup(await scenario.progress());
   assert.doesNotMatch(html, /<li(?: [^>]*)?>/);
   const activeHtml = scenario.dashboard.select("Active");
   const cards = [...activeHtml.matchAll(/<li(?: [^>]*)?>(.*?)<\/li>/g)].map((match) => match[1]);
@@ -641,7 +663,7 @@ test("stats validation rejects incomplete or invalid data and keeps real zero va
 test("progress lookup failures are visible and do not open an untracked study", async (t) => {
   t.mock.method(console, "error", () => {});
   const scenario = createScenario({ answered: [1, 2], studies: [studyRow(1)], participationLoadError: true });
-  const home = renderToStaticMarkup(await scenario.home({}));
+  const home = renderToStaticMarkup(await scenario.progress());
   assert.match(home, /couldn&#x27;t load your study completion status/);
   assert.doesNotMatch(home, /href="\/study\/1"/);
   const study = renderToStaticMarkup(await scenario.study({ params: Promise.resolve({ studyId: "1" }) }));
@@ -720,7 +742,7 @@ test("past completions remain linked, while missed and upcoming cards have no li
     { profile_id: profileId, study_id: 1, started_at: past, ended_at: past },
     { profile_id: "another-participant", study_id: 2, started_at: past, ended_at: past },
   ] });
-  renderToStaticMarkup(await scenario.home({}));
+  renderToStaticMarkup(await scenario.progress());
   for (const [index, status] of ["Completed", "Missed", "Upcoming", "Active"].entries()) {
     const html = scenario.dashboard.select(status);
     const cards = [...html.matchAll(/<li(?: [^>]*)?>(.*?)<\/li>/g)].map((match) => match[1]);
@@ -732,7 +754,7 @@ test("past completions remain linked, while missed and upcoming cards have no li
     assert.doesNotMatch(html, /Back to My Progress/);
     assert.doesNotMatch(html, /class="progress-eyebrow"|Study Name/);
     assert.doesNotMatch(html.replace(/dateTime="[^"]*"/g, ""), /\d{1,2}:\d{2}|UTC|EST|EDT/);
-    assert.match(cards[0], new RegExp(`>${status === "Missed" ? "Past" : status}<`));
+    assert.match(cards[0], new RegExp(`>${status === "Missed" ? "Past Study" : status}<`));
     assert.match(cards[0], /<h2[^>]*>Study 1(?:<|<\/)/);
     if (status === "Completed" || status === "Active") {
       assert.match(cards[0], new RegExp(`href="/study/${index + 1}"`));
@@ -745,7 +767,7 @@ test("past completions remain linked, while missed and upcoming cards have no li
 test("participation failures do not invent statuses or show clickable cards", async (t) => {
   t.mock.method(console, "error", () => {});
   const scenario = createScenario({ answered: [1, 2], studies: [studyRow(1)], participationLoadError: true });
-  const html = renderToStaticMarkup(await scenario.home({}));
+  const html = renderToStaticMarkup(await scenario.progress());
   assert.match(html, /role="alert"/);
   assert.doesNotMatch(html, /Study categories|aria-pressed|<li(?: [^>]*)?>|href="\/study\//);
 });
@@ -755,7 +777,7 @@ test("dashboard retrieves studies and current-user completions beyond the first 
   const scenario = createScenario({ answered: [1, 2], studies, participations: studies.map(({ id }) => ({
     profile_id: profileId, study_id: id, started_at: "2026-10-01T12:00:00Z", ended_at: "2026-10-01T13:00:00Z",
   })) });
-  renderToStaticMarkup(await scenario.home({}));
+  renderToStaticMarkup(await scenario.progress());
   assert.equal(scenario.dashboard.studies.length, 1005);
   const html = scenario.dashboard.select("Completed");
   assert.equal([...html.matchAll(/<li(?: [^>]*)?>/g)].length, 1005);
@@ -779,14 +801,15 @@ test("progress map has accurate counts and category links, with no study list", 
   assert.equal(links.length, 4);
   for (const [index, [category, count]] of [["Completed", 1], ["Active", 1], ["Missed", 2], ["Upcoming", 1]].entries()) {
     assert.match(links[index], new RegExp(`href="/\\?category=${category.toLowerCase()}"`));
-    assert.match(links[index], new RegExp(`>${category}<`));
+    assert.match(links[index], new RegExp(`>${category === "Missed" ? "Past Studies" : category}<`));
     assert.match(links[index], new RegExp(`class="progress-node-count">${count}<`));
   }
   assert.doesNotMatch(initial, /<li(?: [^>]*)?>|dateTime=|study-category-heading/);
   assert.match(initial, /progress-connector[^>]*aria-hidden="true"/);
   for (const category of ["Missed", "Completed", "Upcoming", "Active"]) {
     const html = dashboard.select(category);
-    assert.match(html, new RegExp(`>${category} Studies<`));
+    const heading = category === "Missed" ? "Past Studies" : `${category} Studies`;
+    assert.match(html, new RegExp(`>${heading}<`));
     assert.doesNotMatch(html, /Back to My Progress/);
     assert.doesNotMatch(html, /aria-label="Study categories"/);
     const numbers = [...html.matchAll(/<h2[^>]*>Study (\d+)</g)].map((match) => Number(match[1]));
@@ -804,7 +827,7 @@ test("empty category views have helpful messages with navigation outside the gri
   const messages = {
     Completed: "Your first finish is still ahead.",
     Active: "Nothing to rate just now.",
-    Missed: "No missed studies to show yet.",
+    Missed: "No past studies to show yet.",
     Upcoming: "Nothing on the horizon yet.",
   };
   for (const [category, message] of Object.entries(messages)) {
@@ -820,12 +843,13 @@ test("category URLs open the right view and back links return to a list-free map
   const scenario = createScenario({ answered: [1, 2], studies: [studyRow(1)] });
   for (const category of ["completed", "active", "missed", "upcoming"]) {
     const html = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category }) }));
-    assert.match(html, new RegExp(`>${category[0].toUpperCase() + category.slice(1)} Studies<`));
-    assert.match(html, /Back to My Progress/);
+    const heading = category === "missed" ? "Past Studies" : `${category[0].toUpperCase() + category.slice(1)} Studies`;
+    assert.match(html, new RegExp(`>${heading}<`));
+    assert.match(html, /href="\/\?view=progress"[^>]*>.*Back to My Progress/);
     assert.doesNotMatch(html, /aria-label="Study categories"/);
     assert.equal([...html.matchAll(/href="\/study\/1"/g)].length, category === "active" ? 1 : 0);
   }
-  for (const category of [undefined, "invalid", "__proto__", "constructor", ["active", "missed"]]) {
+  for (const category of ["invalid", "__proto__", "constructor", ["active", "missed"]]) {
     const html = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category }) }));
     assert.match(html, /id="my-progress-heading"/);
     assert.doesNotMatch(html, /<li(?: [^>]*)?>|study-category-heading/);
@@ -859,16 +883,16 @@ test("compact dates omit weekday labels and preserve timezone and original times
 });
 
 
-test("Missed naming and category classification remain intact", () => {
+test("Past Studies is the visible name for the existing missed category", () => {
   const dashboard = createDashboardHarness();
   const map = dashboard.render([{ ...studyRow(1), status: "Missed" }]);
   const link = map.match(/<a[^>]*href="\/\?category=missed"[^>]*>(.*?)<\/a>/)[1];
-  assert.match(link, />Missed</);
+  assert.match(link, />Past Studies</);
   assert.match(link, /class="progress-node-count">1</);
   const past = dashboard.select("Missed");
-  assert.match(past, /id="study-category-heading">Missed Studies<\/h1>/);
-  assert.match(past, />Past</);
-  assert.doesNotMatch(past, /Past Studies|href="\/study\/1"/);
+  assert.match(past, /id="study-category-heading">Past Studies<\/h1>/);
+  assert.match(past, />Past Study</);
+  assert.doesNotMatch(past, /Missed Studies|href="\/study\/1"/);
   assert.equal(dashboard.studies[0].status, "Missed");
 });
 
@@ -928,15 +952,15 @@ test("home uses actual participation evidence for row labels without changing ca
       { profile_id: profileId, study_id: 5, started_at: during, ended_at: end, completion_stats: completionStats },
     ],
   });
-  const map = renderToStaticMarkup(await scenario.home({}));
+  const map = renderToStaticMarkup(await scenario.progress());
   const missedLink = map.match(/<a[^>]*href="\/\?category=missed"[^>]*>(.*?)<\/a>/)[1];
-  assert.match(missedLink, />Missed</);
+  assert.match(missedLink, />Past Studies</);
   assert.match(missedLink, /class="progress-node-count">4</);
   assert.deepEqual(scenario.dashboard.studies.map(({ status }) => status), ["Missed", "Missed", "Missed", "Missed", "Completed"]);
   const html = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "missed" }) }));
   const labels = [...html.matchAll(/class="progress-card-status"[^>]*>([^<]+)</g)].map((match) => match[1]);
-  assert.deepEqual(labels, ["Past", "Missed", "Past", "Past"]);
-  assert.match(html, />Missed Studies</);
+  assert.deepEqual(labels, ["Past Study", "Missed", "Past Study", "Past Study"]);
+  assert.match(html, />Past Studies</);
   assert.doesNotMatch(html, /class="progress-card-status">Not Applicable<|href="\/study\//);
   assert.deepEqual(scenario.captionLoads, []);
 });
@@ -949,7 +973,7 @@ test("the cards render each past-study label without changing the Missed categor
   const map = dashboard.render(studies);
   assert.match(map, /class="progress-node-count">3</);
   const table = dashboard.select("Missed");
-  assert.deepEqual([...table.matchAll(/class="progress-card-status"[^>]*>([^<]+)</g)].map((match) => match[1]), labels);
+  assert.deepEqual([...table.matchAll(/class="progress-card-status"[^>]*>([^<]+)</g)].map((match) => match[1]), ["Not Applicable", "Missed", "Past Study"]);
   assert.doesNotMatch(table, /href="\/study\//);
 });
 
@@ -966,20 +990,22 @@ test("category presentation is applied directly to the rendered elements despite
   const scenario = createScenario({ answered: [1, 2], studies: [studyRow(1)] });
   const page = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "active" }) }));
   assert.match(page, /class="progress-content" style="[^"]*width:100%;padding-top:24px;padding-inline:clamp\(24px, 2vw, 32px\)/);
-  const map = renderToStaticMarkup(await scenario.home({}));
+  const map = renderToStaticMarkup(await scenario.progress());
+  assert.match(map, /class="progress-page progress-map-page progress-map-scope welcome-palette"/);
+  assert.match(map, /<header[^>]*>.*FunnyStudy<\/span>.*<main id="home-content"/);
   assert.match(map, /class="progress-content">/);
   assert.doesNotMatch(map, /grid-template-columns:minmax|padding-top:24px/);
 });
 
 
-test("Iteration 3 preserves the Iteration 2 homepage markup exactly", () => {
+test("the progress tree keeps its original markup apart from the Past Studies label", () => {
   const baseline = execFileSync("git", ["show", "58c7ad3:src/components/StudyDashboard.tsx"], { encoding: "utf8" });
   const old = { exports: {} };
   const compiled = ts.transpileModule(baseline, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   new Function("require", "module", "exports", compiled)((name) => name === "@/components/LocalDateTime" ? loadModule("src/components/LocalDateTime.tsx") : require(name), old, old.exports);
   const studies = ["Completed", "Active", "Missed", "Upcoming"].map((status, index) => ({ ...studyRow(index + 1), status }));
   const expected = renderToStaticMarkup(require("react").createElement(old.exports.StudyDashboard, { studies }));
-  assert.equal(createDashboardHarness().render(studies), expected);
+  assert.equal(createDashboardHarness().render(studies), expected.replace(">Missed<", ">Past Studies<"));
 });
 
 test("all six badge styles include a decorative icon and a readable text label", () => {
@@ -988,7 +1014,7 @@ test("all six badge styles include a decorative icon and a readable text label",
     dashboard.render([{ ...studyRow(1), status, pastStudyLabel: label }]);
     const html = dashboard.select(status);
     assert.match(html, new RegExp(`progress-badge-${tone}`));
-    assert.match(html, new RegExp(`class="progress-card-status">${label}<`));
+    assert.match(html, new RegExp(`class="progress-card-status">${label === "Past" ? "Past Study" : label}<`));
     assert.match(html, /aria-hidden="true"/);
     if (status === "Missed" || status === "Upcoming") assert.doesNotMatch(html, /href="\/study\//);
   }
@@ -1019,32 +1045,34 @@ test("every card icon has intrinsic and inline bounds even without its styleshee
 });
 
 
-test("status legend explains all possible labels separately from real study results", () => {
+test("status guide shows only relevant definitions and keeps them separate from results", () => {
   const dashboard = createDashboardHarness();
   for (const category of ["Completed", "Active", "Missed", "Upcoming"]) {
     dashboard.render([{ ...studyRow(1), status: category }]);
     const html = dashboard.select(category);
     const guide = html.match(/<aside[^>]*>(.*?)<\/aside>/)[1];
-    assert.match(guide, /Possible study statuses/);
-    assert.match(guide, /not your study results/);
-    for (const [label, meaning] of [["Missed", "Confirmed missed opportunity"], ["Past", "Eligibility uncertain"], ["Not Applicable", "Confirmed ineligible"]]) {
-      assert.ok(guide.includes(label));
-      assert.ok(guide.includes(meaning));
+    assert.match(guide, /Study Status Guide/);
+    assert.match(guide, /Understand what each status means for a study\./);
+    const guideLabels = [...guide.matchAll(/<dt>.*?<\/svg>([^<]+)<\/dt>/g)].map((match) => match[1]);
+    assert.deepEqual(guideLabels, category === "Missed" ? ["Past Study", "Missed", "Not Applicable"] : [category]);
+    assert.equal([...guide.matchAll(/<svg[^>]*width="26"[^>]*height="26"/g)].length, guideLabels.length);
+    if (category === "Missed") {
+      assert.match(guide, /started while the study was available and did not finish/);
+      assert.match(guide, /no verified unfinished start/);
+      assert.match(guide, /Requires verified evidence that you were ineligible/);
     }
-    assert.equal([...guide.matchAll(/<svg[^>]*width="18"[^>]*height="18"/g)].length, 3);
     assert.doesNotMatch(guide, /progress-card-status|href=|<li/);
     const actual = [...html.matchAll(/class="progress-card-status">([^<]+)</g)].map((match) => match[1]);
-    assert.deepEqual(actual, [category === "Missed" ? "Past" : category]);
+    assert.deepEqual(actual, [category === "Missed" ? "Past Study" : category]);
     assert.ok(html.indexOf("Total Studies: 1") < html.indexOf("<aside"));
     assert.ok(html.indexOf("</aside>") < html.indexOf('<ul class="progress-study-list'));
     const empty = dashboard.render([], category);
-    assert.match(empty, /Possible study statuses/);
+    assert.match(empty, /Study Status Guide/);
     assert.doesNotMatch(empty, /progress-card-status/);
   }
 });
 
-
-test("Iteration 4 sorting/filtering preserves original numbering, colors, categories and input", () => {
+test("Iteration 4 sorting/filtering preserves original numbering, categories and input", () => {
   const { selectRows } = createDashboardHarness();
   const studies = [
     { ...studyRow(5), status: "Missed", pastStudyLabel: "Past", start_datetime_utc: "2026-02-01T00:00:00Z" },
@@ -1061,19 +1089,19 @@ test("Iteration 4 sorting/filtering preserves original numbering, colors, catego
   const filtered = selectRows(studies, "Missed", "oldest", "Missed");
   assert.equal(filtered.length, 1);
   assert.equal(filtered[0].number, 2);
-  assert.equal(filtered[0].color, selectRows(studies, "Missed")[1].color);
   assert.deepEqual(selectRows(studies, "Missed", "default", "Not Applicable"), []);
   assert.equal(JSON.stringify(studies), before);
 });
 
-test("Iteration 4 decoration uses all four stable tones without adjacent repeats in the default grid", () => {
-  const { selectRows } = createDashboardHarness();
-  const rows = selectRows(Array.from({ length: 24 }, (_, i) => ({ ...studyRow(i + 1), status: "Active" })), "Active");
-  assert.equal(new Set(rows.map((r) => r.color)).size, 4);
-  rows.forEach((row, i) => {
-    if (i > 0) assert.notEqual(row.color, rows[i - 1].color);
-    if (i > 1) assert.notEqual(row.color, rows[i - 2].color);
-  });
+test("card decoration follows the two rendered columns instead of study data", () => {
+  const dashboard = createDashboardHarness();
+  const studies = Array.from({ length: 4 }, (_, index) => ({ ...studyRow(index + 1), status: "Active" }));
+  const html = dashboard.render(studies, "Active");
+  assert.equal([...html.matchAll(/class="progress-study-card progress-study-card-link"/g)].length, 4);
+  assert.doesNotMatch(html, /data-card-tone/);
+  const css = readFileSync("src/components/StudyCards.module.css", "utf8");
+  assert.match(css, /\.cards > li \{[^}]*--study-card-background: var\(--study-card-left\)/);
+  assert.match(css, /\.cards > li:nth-child\(even\) \{ --study-card-background: var\(--study-card-right\)/);
 });
 
 test("category controls update the rendered results and clear an empty status filter", () => {
@@ -1126,13 +1154,13 @@ test("category header stays before the scroll region and cannot take its viewpor
     start_datetime_utc: "2020-01-01T00:00:00Z", end_datetime_utc: "2020-02-01T00:00:00Z",
   })) });
   const html = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "missed" }) }));
-  assert.match(html, /class="progress-page category-page-scope" style="height:100dvh;min-height:0"/);
-  assert.ok(html.indexOf('<nav class="account-navigation') < html.indexOf('<main id="home-content"'));
+  assert.match(html, /class="progress-page category-page-scope progress-map-scope welcome-palette" style="height:100dvh;min-height:0"/);
+  assert.ok(html.indexOf('<div class="account-navigation') < html.indexOf('<main id="home-content"'));
   assert.match(html, /class="account-navigation[^\"]*"[^>]*style="[^"]*flex:0 0 auto;position:relative;inset:auto;height:auto/);
-  assert.match(html, /class="account-menu-position category-account-scope" style="position:relative;inset:auto;padding:0;min-width:0"/);
+  assert.match(html, /data-participant-nav="inline"/);
   assert.match(html, /Total Studies: 47/);
   assert.match(html, /47 of 47 studies/);
-  assert.match(html, /Possible study statuses/);
+  assert.match(html, /Study Status Guide/);
   assert.equal([...html.matchAll(/class="progress-card-status"/g)].length, 47);
   assert.equal([...html.matchAll(/class="account-navigation /g)].length, 1);
   const css = readFileSync("src/components/CategoryPage.module.css", "utf8");

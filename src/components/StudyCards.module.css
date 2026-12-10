@@ -1,71 +1,44 @@
 .cards,
 .legend {
-  --study-green-accent: #c4dfb5;
-  --badge-missed-bg: #fbe5e5;
-  --badge-missed-ink: #8a343d;
-  --badge-neutral-bg: #DFE6ED;
-  --badge-neutral-ink: #4D6075;
-  --badge-past-bg: #FFDCB8;
-  --badge-past-ink: #813f16;
-  --badge-completed-bg: var(--progress-completed);
-  --badge-completed-ink: #5b4c29;
-  --badge-active-bg: var(--progress-active);
-  --badge-active-ink: #66490b;
-  --badge-upcoming-bg: var(--progress-upcoming);
-  --badge-upcoming-ink: #605338;
+  --badge-completed-bg: #d6ead5;
+  --badge-active-bg: #fae7a8;
+  --badge-upcoming-bg: #dce6f8;
+  --badge-missed-bg: #edb9c1;
+  --badge-past-bg: #f5d6da;
+  --badge-not-applicable-bg: #f8dcc5;
 }
+
+.cards {
+  --study-card-left: #e5daee;
+  --study-card-right: #dce8d7;
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 :global(:root[data-theme="dark"]) :is(.cards, .legend) {
-  --study-green-accent: #34482c;
-  --badge-missed-bg: #4b2930;
-  --badge-missed-ink: #f2b6bf;
-  --badge-neutral-bg: #303b48;
-  --badge-neutral-ink: #cbd9e8;
-  --badge-past-bg: #503521;
-  --badge-past-ink: #ffd4ae;
-  --badge-completed-bg: var(--progress-completed);
-  --badge-completed-ink: #eeddb5;
-  --badge-active-bg: var(--progress-active);
-  --badge-active-ink: #f7dfa0;
-  --badge-upcoming-bg: var(--progress-upcoming);
-  --badge-upcoming-ink: #dfd1b0;
+  --badge-completed-bg: #345241;
+  --badge-active-bg: #534528;
+  --badge-upcoming-bg: #374963;
+  --badge-missed-bg: #68354b;
+  --badge-past-bg: #503747;
+  --badge-not-applicable-bg: #573e35;
 }
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"]):not([data-theme="dark"])) :is(.cards, .legend) {
-    --study-green-accent: #34482c;
-    --badge-missed-bg: #4b2930;
-    --badge-missed-ink: #f2b6bf;
-    --badge-neutral-bg: #303b48;
-    --badge-neutral-ink: #cbd9e8;
-    --badge-past-bg: #503521;
-    --badge-past-ink: #ffd4ae;
-    --badge-completed-bg: var(--progress-completed);
-    --badge-completed-ink: #eeddb5;
-    --badge-active-bg: var(--progress-active);
-    --badge-active-ink: #f7dfa0;
-    --badge-upcoming-bg: var(--progress-upcoming);
-    --badge-upcoming-ink: #dfd1b0;
-  }
+
+:global(:root[data-theme="dark"]) .cards {
+  --study-card-left: #39324e;
+  --study-card-right: #30453e;
 }
-.cards { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.cards > li { min-width: 0; }
-/* Decorative sequence only: independent of category or eligibility labels.
-   These inherited variables also drive the cards' inline fallback styles. */
-.cards > li[data-card-tone="0"] {
-  --study-card-background: var(--progress-completed);
-  --study-card-border: color-mix(in srgb, var(--progress-border) 80%, var(--progress-completed));
+
+/* Column position controls decoration after sorting or filtering. */
+.cards > li {
+  min-width: 0;
+  --study-card-background: var(--study-card-left);
+  --study-card-border: color-mix(in srgb, var(--study-card-background) 62%, var(--progress-border));
 }
-.cards > li[data-card-tone="1"] {
-  --study-card-background: var(--progress-active);
-  --study-card-border: color-mix(in srgb, var(--progress-border) 80%, var(--progress-active));
-}
-.cards > li[data-card-tone="2"] {
-  --study-card-background: var(--progress-missed);
-  --study-card-border: color-mix(in srgb, var(--progress-border) 80%, var(--progress-missed));
-}
-.cards > li[data-card-tone="3"] {
-  --study-card-background: color-mix(in srgb, var(--progress-upcoming) 45%, var(--study-green-accent));
-  --study-card-border: color-mix(in srgb, var(--progress-border) 80%, var(--study-green-accent));
-}
+
 .cards :global(.progress-study-card) {
   display: block;
   height: 100%;
@@ -83,57 +56,94 @@
 .cards :global(.progress-card-arrow) { width: 1rem; height: 1rem; flex-shrink: 0; }
 :is(.cards, .legend) :global(.progress-badge) { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .35rem .65rem; border-radius: .65rem; font-size: .85rem; font-weight: 650; line-height: 1.4; }
 :is(.cards, .legend) :global(.progress-badge) svg { width: 1rem; height: 1rem; flex-shrink: 0; }
-:is(.cards, .legend) :global(.progress-badge-missed) { background: var(--badge-missed-bg); color: var(--badge-missed-ink); }
-:is(.cards, .legend) :global(.progress-badge-not-applicable) { background: var(--badge-neutral-bg); color: var(--badge-neutral-ink); }
-:is(.cards, .legend) :global(.progress-badge-past) { background: var(--badge-past-bg); color: var(--badge-past-ink); }
-:is(.cards, .legend) :global(.progress-badge-completed) { background: var(--badge-completed-bg); color: var(--badge-completed-ink); }
-:is(.cards, .legend) :global(.progress-badge-active) { background: var(--badge-active-bg); color: var(--badge-active-ink); }
-:is(.cards, .legend) :global(.progress-badge-upcoming) { background: var(--badge-upcoming-bg); color: var(--badge-upcoming-ink); }
+:is(.cards, .legend) :global(.progress-badge-completed) { --status-fill: var(--badge-completed-bg); }
+:is(.cards, .legend) :global(.progress-badge-active) { --status-fill: var(--badge-active-bg); }
+:is(.cards, .legend) :global(.progress-badge-upcoming) { --status-fill: var(--badge-upcoming-bg); }
+:is(.cards, .legend) :global(.progress-badge-missed) { --status-fill: var(--badge-missed-bg); }
+:is(.cards, .legend) :global(.progress-badge-past) { --status-fill: var(--badge-past-bg); }
+:is(.cards, .legend) :global(.progress-badge-not-applicable) { --status-fill: var(--badge-not-applicable-bg); }
+
+.cards :global(.progress-badge), .guideStatus {
+  background: var(--status-fill);
+  color: var(--progress-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--status-fill) 80%, var(--progress-ink));
+}
+
 .cards :global(.progress-card-dates) { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); gap: .5rem; line-height: 1.5; }
 .cards :global(.progress-card-dates) > dl { min-width: 0; }
 .cards :global(.progress-card-dates) dt { margin-bottom: .25rem; color: var(--progress-muted); font-size: .85rem; font-weight: 550; }
 .cards :global(.progress-card-dates) dd { font-size: .95rem; font-weight: 600; }
 @media (min-width: 48rem) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards > li:nth-child(even) { --study-card-background: var(--study-card-right); }
 }
 
 @media (hover: hover) {
   .cards :global(.progress-study-card-link):hover {
     --study-card-border: var(--progress-line);
-    --study-card-background: var(--progress-completed);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .cards :global(.progress-study-card-link) { transition: none; }
 }
 
-.legend {
-  margin-bottom: 1.5rem;
-  padding: .85rem 1rem;
+.headingAccent {
+  display: block;
+  margin: 0 auto .35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.headingAccent + h1 {
+  font-size: clamp(2.1rem, 6vw, 3.45rem);
+  line-height: 1.06;
+  margin-block: 0 .8rem;
+}
+
+.headingAccent ~ :global(.progress-study-total) {
+  display: inline-flex;
+  padding: .5rem 1.05rem;
   border: 1px solid var(--progress-border);
-  border-radius: 1rem;
+  border-radius: 999px;
   background: var(--progress-paper);
   color: var(--progress-ink);
+  font-weight: 700;
 }
-.legend h2 { text-align: left; font-size: .95rem; font-weight: 700; }
-.legend > p { text-align: left; margin-top: .2rem; font-size: .8rem; color: var(--progress-muted); }
-.legend dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1.25rem; margin-top: .75rem; }
-.legend dl > div { display: flex; min-width: 0; flex-direction: column; align-items: center; text-align: center; gap: .35rem; }
-.legend dd { font-size: .8rem; color: var(--progress-muted); }
+
+.legend {
+  margin-bottom: 1.5rem;
+  padding: clamp(1.1rem, 3vw, 1.65rem);
+  border: 1px solid var(--progress-border);
+  border-radius: 1.35rem;
+  background: var(--progress-paper);
+  color: var(--progress-ink);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--progress-ink) 12%, transparent);
+}
+
+.legend h2 { font-size: clamp(1.45rem, 3.5vw, 1.8rem); font-weight: 800; letter-spacing: -.02em; }
+.legend > p { margin-top: .25rem; font-size: 1rem; color: var(--progress-muted); }
+.legend dl { display: grid; gap: .75rem; margin-top: 1.1rem; }
+.guideStatus { min-width: 0; padding: .9rem 1rem; border-radius: 1rem; }
+.guideStatus dt { display: flex; align-items: center; gap: .55rem; font-size: 1.075rem; font-weight: 750; }
+.guideStatus dt svg { width: 26px; height: 26px; flex: 0 0 26px; }
+.guideStatus dd { margin-top: .35rem; font-size: .95rem; line-height: 1.4; }
+
+@media (min-width: 42rem) {
+  .legend dl:has(> :nth-child(2)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-bottom: 1rem; color: var(--progress-ink); }
 .dropdowns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-left: auto; }
-.controls select { appearance: none; grid-area: control; width: 0; min-width: 100%; max-width: 100%; height: 2.5rem; font-size: .85rem; border: 1px solid var(--progress-border); border-radius: .65rem; padding: .5rem 2.15rem .5rem .65rem; background: var(--progress-paper); color: var(--progress-ink); font-family: inherit; font-weight: 650; }
-.controls p { flex: 1 1 10rem; font-size: .85rem; padding-block: .5rem; }
-.controls button { color: var(--account-ink); background: var(--account-soft); border: 1px solid var(--account-border); border-radius: .65rem; padding: .5rem .75rem; }
+.controls select { appearance: none; grid-area: control; width: 0; min-width: 100%; max-width: 100%; min-height: 2.75rem; font-size: .95rem; border: 1px solid var(--progress-border); border-radius: .65rem; padding: .5rem 2.15rem .5rem .65rem; background: var(--progress-paper); color: var(--progress-ink); font-family: inherit; font-weight: 650; }
+.controls p { flex: 1 1 10rem; font-size: 1rem; font-weight: 700; padding-block: .5rem; }
+.controls button { color: var(--progress-ink); background: var(--progress-paper); border: 1px solid var(--progress-border); border-radius: .65rem; padding: .55rem .85rem; font-weight: 650; }
 .controls :is(select, button):focus-visible { outline: 2px solid var(--progress-ink); outline-offset: 3px; }
 
 .cards :global(.progress-card-dates) > svg { align-self: start; justify-self: center; margin-top: 1.65rem; }
 
 /* Hidden selected text sizes the native select exactly, without measuring scripts. */
-.selectControl { display: inline-grid; grid-template-areas: "control"; align-items: center; max-width: 100%; color: var(--progress-ink); font-size: .85rem; font-weight: 650; }
+.selectControl { display: inline-grid; grid-template-areas: "control"; align-items: center; max-width: 100%; color: var(--progress-ink); font-size: .95rem; font-weight: 650; }
 .selectMeasure { grid-area: control; visibility: hidden; white-space: nowrap; padding: .5rem 2.15rem .5rem .65rem; border: 1px solid transparent; }
 .selectChevron { grid-area: control; justify-self: end; margin-right: .65rem; pointer-events: none; width: 16px; height: 16px; min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px; z-index: 1; }
-@media (max-width: 40rem) {
-  .legend dl { grid-template-columns: minmax(0, 1fr); }
-}

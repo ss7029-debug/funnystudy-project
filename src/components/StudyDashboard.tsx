@@ -33,13 +33,13 @@ const categories = [
 const emptyMessages: Record<StudyStatus, string> = {
   Completed: "Your first finish is still ahead. Start with an active study!",
   Active: "Nothing to rate just now. Check back for a fresh dose of humor.",
-  Missed: "No missed studies to show yet.",
+  Missed: "No past studies to show yet.",
   Upcoming: "Nothing on the horizon yet. More laughs will come along.",
 };
 
 // Display copy is independent of the existing status values and category URLs.
 const categoryLabels: Record<StudyStatus, string> = {
-  Completed: "Completed", Active: "Active", Missed: "Missed", Upcoming: "Upcoming",
+  Completed: "Completed", Active: "Active", Missed: "Past Studies", Upcoming: "Upcoming",
 };
 
 const statusBadges = {
@@ -51,11 +51,45 @@ const statusBadges = {
   Past: { icon: ClockIcon, tone: "past" },
 } as const;
 
-const statusGuide = [
-  { label: "Missed", meaning: "Confirmed missed opportunity" },
-  { label: "Past", meaning: "Eligibility uncertain" },
-  { label: "Not Applicable", meaning: "Confirmed ineligible" },
-] as const;
+type BadgeStatus = keyof typeof statusBadges;
+
+const statusDescriptions: Record<BadgeStatus, string> = {
+  Completed: "You finished this study.",
+  Active: "The study is open for participation.",
+  Upcoming: "The study has not opened yet.",
+  Missed: "You started while the study was available and did not finish.",
+  Past: "The study closed with no verified unfinished start.",
+  "Not Applicable": "Requires verified evidence that you were ineligible.",
+};
+
+const pastStatuses = ["Past", "Missed", "Not Applicable"] as const;
+
+function badgeLabel(status: BadgeStatus) {
+  return status === "Past" ? "Past Study" : status;
+}
+
+function StudyStatusGuide({ statuses }: { statuses: readonly BadgeStatus[] }) {
+  return (
+    <aside className={cardStyles.legend} aria-labelledby="study-status-guide" style={{ gridColumn: 1, minWidth: 0 }}>
+      <h2 id="study-status-guide">Study Status Guide</h2>
+      <p>Understand what each status means for a study.</p>
+      <dl>
+        {statuses.map((status) => {
+          const { icon: Icon, tone } = statusBadges[status];
+          return (
+            <div key={status} className={`${cardStyles.guideStatus} progress-badge-${tone}`}>
+              <dt>
+                <Icon aria-hidden="true" width={26} height={26} />
+                {badgeLabel(status)}
+              </dt>
+              <dd>{statusDescriptions[status]}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </aside>
+  );
+}
 
 // Intrinsic icon bounds and basic containment survive even a missing CSS asset.
 const iconStyle: CSSProperties = { width: 18, height: 18, minWidth: 18, maxWidth: 18, minHeight: 18, maxHeight: 18, flex: "0 0 18px", display: "block" };
@@ -67,9 +101,8 @@ const cardStyle: CSSProperties = {
 };
 
 export function selectCategoryStudies(studies: DashboardStudy[], category: StudyStatus, sort = "default", filter = "All statuses") {
-  const colors = [0, 1, 2, 3, 1, 0, 3, 2];
   const rows = studies.filter((study) => study.status === category).map((study, index) => ({
-    study, number: index + 1, color: colors[index % colors.length],
+    study, number: index + 1,
     label: study.status === "Missed" ? study.pastStudyLabel ?? "Past" : study.status,
   })).filter((row) => filter === "All statuses" || row.label === filter);
   if (sort === "oldest" || sort === "newest") rows.sort((a, b) => {
@@ -112,7 +145,8 @@ export function StudyDashboard({ studies, category = null }: { studies: Dashboar
 
   const visibleStudies = studies.filter((study) => study.status === category);
   const rows = selectCategoryStudies(studies, category, sort, filter);
-  const heading = `${category} Studies`;
+  const heading = category === "Missed" ? categoryLabels.Missed : `${categoryLabels[category]} Studies`;
+  const statuses = category === "Missed" ? pastStatuses : [category];
   return (
     <section aria-labelledby="study-category-heading" className="progress-category" style={{
       display: "grid",
@@ -121,27 +155,13 @@ export function StudyDashboard({ studies, category = null }: { studies: Dashboar
       width: "100%",
     }}>
       <header className="progress-category-header" style={{ gridColumn: 1, minWidth: 0, textAlign: "center" }}>
+        <svg className={cardStyles.headingAccent} viewBox="0 0 38 18" width={38} height={18} aria-hidden="true">
+          <path d="M6 15 2 10m17 0V2m13 13 4-5" />
+        </svg>
         <h1 id="study-category-heading">{heading}</h1>
         <p className="progress-study-total">Total Studies: {visibleStudies.length}</p>
       </header>
-      <aside className={cardStyles.legend} aria-labelledby="study-status-guide" style={{ gridColumn: 1, minWidth: 0 }}>
-        <h2 id="study-status-guide">Possible study statuses</h2>
-        <p>Guide for closed, unfinished studies. These examples are not your study results.</p>
-        <dl>
-          {statusGuide.map(({ label, meaning }) => {
-            const { icon: Icon, tone } = statusBadges[label];
-            return (
-              <div key={label}>
-                <dt><span className={`progress-badge progress-badge-${tone}`}>
-                  <Icon aria-hidden="true" width={18} height={18} style={iconStyle} />
-                  <span>{label}</span>
-                </span></dt>
-                <dd>{meaning}</dd>
-              </div>
-            );
-          })}
-        </dl>
-      </aside>
+      <StudyStatusGuide statuses={statuses} />
       <div className={cardStyles.controls}>
         <p role="status">{rows.length} of {visibleStudies.length} studies</p>
         {filter !== "All statuses" && <button type="button" onClick={() => setFilter("All statuses")}>Clear filter</button>}
@@ -155,10 +175,10 @@ export function StudyDashboard({ studies, category = null }: { studies: Dashboar
           <ChevronDownIcon aria-hidden="true" width={16} height={16} className={cardStyles.selectChevron} />
           </span>
           <span className={cardStyles.selectControl}>
-          <span className={cardStyles.selectMeasure} aria-hidden="true">{filter}</span>
+          <span className={cardStyles.selectMeasure} aria-hidden="true">{filter === "Past" ? badgeLabel("Past") : filter}</span>
           <select aria-label="Filter by status" value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option>All statuses</option>
-            {(category === "Missed" ? ["Missed", "Past", "Not Applicable"] : [category]).map((label) => <option key={label}>{label}</option>)}
+            {statuses.map((status) => <option key={status} value={status}>{badgeLabel(status)}</option>)}
           </select>
           <ChevronDownIcon aria-hidden="true" width={16} height={16} className={cardStyles.selectChevron} />
           </span>
@@ -168,9 +188,8 @@ export function StudyDashboard({ studies, category = null }: { studies: Dashboar
         <p className="progress-empty" style={{ gridColumn: 1, minWidth: 0 }}>{visibleStudies.length ? "No studies match this status. Try another status or clear the filter above." : emptyMessages[category]}</p>
       ) : (
         <ul className={`progress-study-list ${cardStyles.cards}`} aria-label={heading} style={{ gridColumn: 1, minWidth: 0 }}>
-          {rows.map(({ study, number, color }) => {
+          {rows.map(({ study, number, label }) => {
             const canOpen = study.status === "Active" || study.status === "Completed";
-            const label = study.status === "Missed" ? study.pastStudyLabel ?? "Past" : study.status;
             const { icon: StatusIcon, tone } = statusBadges[label];
             const content = (
               <>
@@ -178,7 +197,7 @@ export function StudyDashboard({ studies, category = null }: { studies: Dashboar
                   <h2 style={{ display: "inline-flex", alignItems: "center", gap: ".5rem", fontSize: "1.1rem", fontWeight: 700 }}>Study {number}{canOpen ? <ArrowRightIcon aria-hidden="true" className="progress-card-arrow" width={18} height={18} style={iconStyle} /> : null}</h2>
                   <span className={`progress-badge progress-badge-${tone}`} style={{ display: "inline-flex", alignItems: "center", gap: ".4rem", maxWidth: "100%", flexShrink: 0, padding: ".35rem .65rem", borderRadius: ".65rem", fontSize: ".85rem", fontWeight: 650, lineHeight: 1.4 }}>
                     <StatusIcon aria-hidden="true" width={18} height={18} style={iconStyle} />
-                    <span className="progress-card-status">{label}</span>
+                    <span className="progress-card-status">{badgeLabel(label)}</span>
                   </span>
                 </div>
                 <div className="progress-card-dates" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 18px minmax(0, 1fr)", gap: ".5rem", lineHeight: 1.5 }}>
@@ -195,7 +214,7 @@ export function StudyDashboard({ studies, category = null }: { studies: Dashboar
               </>
             );
             return (
-              <li key={study.id} data-card-tone={color} style={{ minWidth: 0 }}>
+              <li key={study.id} style={{ minWidth: 0 }}>
                 {canOpen ? (
                   <Link href={`/study/${study.id}`} prefetch={false} className="progress-study-card progress-study-card-link" style={cardStyle} aria-label={`${study.status === "Completed" ? "View results for" : "Open"} study ${number}`}>{content}</Link>
                 ) : <div className="progress-study-card" style={cardStyle}>{content}</div>}

@@ -178,7 +178,7 @@ export function AccountMenu({
   return showProgressBack ? (
     <nav className={`account-navigation ${categoryStyles.navigation}`} aria-label="Participant navigation"
       style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: "0 0 auto", position: "relative", inset: "auto", height: "auto", minHeight: 0, width: "100%", boxSizing: "border-box" }}>
-      <Link href="/" prefetch={false} className="progress-back">
+      <Link href="/?view=progress" prefetch={false} className="progress-back">
         <ArrowLeftIcon width={18} height={18} aria-hidden="true" />Back to My Progress
       </Link>
       {menu}

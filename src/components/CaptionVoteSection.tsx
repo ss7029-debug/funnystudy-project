@@ -105,7 +105,7 @@ export function CaptionVoteSection({
               Please choose another study or check back later.
             </p>
             <Link
-              href="/"
+              href="/?view=progress"
               className="mt-6 inline-flex rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--accent-contrast)] transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"
             >
               Back to studies

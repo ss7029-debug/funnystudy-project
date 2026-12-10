@@ -182,7 +182,7 @@ function StudyNavigation() {
   return (
     <nav aria-label="Study navigation" className="flex shrink-0">
       <Link
-        href="/"
+        href="/?view=progress"
         aria-label="Back to studies"
         title="Back to studies"
         className="flex h-14 w-14 items-center justify-center rounded-full text-[var(--foreground)] transition hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"

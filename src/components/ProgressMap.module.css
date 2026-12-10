@@ -1,0 +1,31 @@
+/* Bind the map to the shared FunnyStudy colors even if legacy CSS is cached. */
+.page:global(#home-root) {
+  --progress-bg: var(--welcome-paper);
+  --progress-ink: var(--welcome-ink);
+  --progress-muted: color-mix(in srgb, var(--welcome-ink) 85%, var(--welcome-paper));
+  --progress-line: color-mix(in srgb, var(--welcome-ink) 59%, var(--welcome-paper));
+  --progress-border: color-mix(in srgb, var(--welcome-ink) 36%, var(--welcome-paper));
+  --progress-yellow: color-mix(in srgb, var(--welcome-paper) 40%, white);
+  --progress-completed: color-mix(in srgb, var(--welcome-paper) 38%, #f5f6e5);
+  --progress-active: color-mix(in srgb, var(--welcome-paper) 73%, white);
+  --progress-missed: color-mix(in srgb, var(--welcome-paper) 32%, #f8dfd6);
+  --progress-upcoming: color-mix(in srgb, var(--welcome-paper) 30%, #e5f0dc);
+  height: 100dvh;
+  background: var(--welcome-paper);
+  color: var(--welcome-ink);
+  color-scheme: light;
+}
+
+:global(:root[data-theme="dark"]) .page:global(#home-root) {
+  --progress-yellow: color-mix(in srgb, var(--welcome-paper) 91%, #777fb9);
+  --progress-completed: color-mix(in srgb, var(--welcome-paper) 83%, #858bb0);
+  --progress-active: color-mix(in srgb, var(--welcome-paper) 73%, #a395d2);
+  --progress-missed: color-mix(in srgb, var(--welcome-paper) 78%, #bc7897);
+  --progress-upcoming: color-mix(in srgb, var(--welcome-paper) 76%, #5da58c);
+  color-scheme: dark;
+}
+
+.page :global(.progress-title) {
+  border-color: var(--progress-border);
+  color: var(--welcome-ink);
+}

@@ -2,15 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PolicyPage } from "@/components/PolicyPage";
+import { ParticipantSidebar } from "@/components/ParticipantSidebar";
+import { signOut } from "@/app/profile-actions";
+import { getParticipantNavProfile } from "@/lib/participant-nav-profile";
 
 export const metadata: Metadata = {
   title: "Terms of Use | Humor Study",
   description: "Eligibility, account responsibilities, research participation, and terms for using Humor Study.",
 };
 
-export default function TermsPage() {
+export default async function TermsPage({ searchParams }: {
+  searchParams?: Promise<{ view?: string | string[] }>;
+}) {
+  const profile = (await searchParams)?.view === "participant" ? await getParticipantNavProfile() : null;
   return (
-    <PolicyPage title="Terms of Use">
+    <PolicyPage title="Terms of Use" navigation={profile && (
+      <ParticipantSidebar current="policies" placement="fixed" {...profile} signOutAction={signOut} />
+    )}>
       <section>
         <h2>Using Humor Study</h2>
         <p>Sparkling Javascript, Inc. operates Humor Study at www.humorstudy.org. These terms govern use of the website and your account. By confirming agreement when you sign in, you agree to these terms. If you do not agree, do not sign in or participate.</p>

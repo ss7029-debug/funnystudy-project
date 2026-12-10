@@ -24,7 +24,8 @@ const STORAGE_KEY = "theme-preference";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   // Start deterministically as "system" on both server and client; hydrate, then pull saved preference.
-  const [theme, setTheme] = useState<ThemeChoice>("system");
+  const [preference, setTheme] = useState<ThemeChoice | null>(null);
+  const theme = preference ?? "system";
   // Keep initial render deterministic between server and client to avoid hydration drift.
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>("light");
 
@@ -32,9 +33,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return;
     const frameId = window.requestAnimationFrame(() => {
       const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored === "light" || stored === "dark" || stored === "system") {
-        setTheme(stored);
-      }
+      setTheme(stored === "light" || stored === "dark" ? stored : "system");
     });
 
     return () => window.cancelAnimationFrame(frameId);
@@ -56,11 +55,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // Apply the chosen theme to the document for CSS to react to.
   useEffect(() => {
+    if (preference === null) return;
+
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
     root.style.colorScheme = resolvedTheme;
     window.localStorage.setItem(STORAGE_KEY, theme);
-  }, [resolvedTheme, theme]);
+  }, [preference, resolvedTheme, theme]);
 
   const value = useMemo(
     () => ({ theme, resolvedTheme, setTheme }),

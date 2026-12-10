@@ -1,10 +1,15 @@
 import categoryStyles from "@/components/CategoryPage.module.css";
+import progressStyles from "@/components/ProgressMap.module.css";
+import welcomeStyles from "@/components/WelcomeHome.module.css";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 
-import { AccountMenu } from "@/components/AccountMenu";
+import { ParticipantSidebar } from "@/components/ParticipantSidebar";
 import { StudyDashboard } from "@/components/StudyDashboard";
 import { SubmitButton } from "@/components/SubmitButton";
+import { FunnyStudyHeader, WelcomeHome } from "@/components/WelcomeHome";
 import { ThemeMenu } from "@/components/theme/ThemeMenu";
 import { buildDemographicsPath, hasPendingDemographicQuestions } from "@/lib/demographics";
 import { DEMOGRAPHIC_SKIPS_COOKIE, readDemographicSkips } from "@/lib/demographic-skips";
@@ -32,6 +37,7 @@ export default async function Home({
     completed: "Completed", active: "Active", missed: "Missed", upcoming: "Upcoming",
   };
   const categoryParam = resolvedParams.category;
+  const showProgress = resolvedParams.view === "progress" || categoryParam !== undefined;
   const category = typeof categoryParam === "string" && Object.hasOwn(categoryNames, categoryParam)
     ? categoryNames[categoryParam] : null;
   const messageRaw = resolvedParams.message;
@@ -62,18 +68,11 @@ export default async function Home({
     redirect(buildDemographicsPath({ next: "/", skippedQuestionIds }));
   }
 
-  const [
-    { data: profileData },
-    { studies: studyIdentities, error: studyIdentitiesError },
-  ] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("first_name, last_name")
-        .eq("id", user.id)
-        .single(),
-      fetchPublicStudyIdentities(supabase),
-    ]);
+  const { data: profileData } = await supabase
+    .from("profiles")
+    .select("first_name, last_name")
+    .eq("id", user.id)
+    .single();
 
   const profile = profileData as Profile | null;
 
@@ -94,6 +93,15 @@ export default async function Home({
     );
   }
 
+  if (!showProgress) {
+    return (
+      <WelcomeHome>
+        <ParticipantSidebar current="home" displayName={displayName} email={user.email} signOutAction={signOut} />
+      </WelcomeHome>
+    );
+  }
+
+  const { studies: studyIdentities, error: studyIdentitiesError } = await fetchPublicStudyIdentities(supabase);
   if (studyIdentitiesError) {
     console.error("[Home] load study identities failed", studyIdentitiesError);
   }
@@ -109,10 +117,25 @@ export default async function Home({
   return (
     <div
       id="home-root"
-      className={category ? `progress-page ${categoryStyles.page}` : "progress-page"}
+      className={`progress-page ${category ? categoryStyles.page : "progress-map-page"} ${progressStyles.page} ${welcomeStyles.palette}`}
       style={category ? { height: "100dvh", minHeight: 0 } : undefined}
     >
-      {category && <AccountMenu showProgressBack displayName={displayName} email={user.email} signOutAction={signOut} />}
+      {category ? (
+        <div className={`account-navigation ${categoryStyles.navigation}`}
+          style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", flex: "0 0 auto", position: "relative", inset: "auto", height: "auto", minHeight: 0, width: "100%", boxSizing: "border-box" }}>
+          <FunnyStudyHeader actions={
+            <Link href="/?view=progress" prefetch={false} className="progress-back">
+              <ArrowLeftIcon width={18} height={18} aria-hidden="true" />Back to My Progress
+            </Link>
+          }>
+            <ParticipantSidebar current="progress" displayName={displayName} email={user.email} signOutAction={signOut} />
+          </FunnyStudyHeader>
+        </div>
+      ) : (
+        <FunnyStudyHeader>
+          <ParticipantSidebar current="progress" displayName={displayName} email={user.email} signOutAction={signOut} />
+        </FunnyStudyHeader>
+      )}
       <main
         id="home-content"
         key={category ?? "map"}
@@ -154,7 +177,6 @@ export default async function Home({
           )}
         </div>
       </main>
-      {!category && <AccountMenu displayName={displayName} email={user.email} signOutAction={signOut} />}
     </div>
   );
 }

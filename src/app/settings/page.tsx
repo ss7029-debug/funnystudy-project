@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 
 import { signOut } from "@/app/profile-actions";
-import { AccountMenu } from "@/components/AccountMenu";
+import { ParticipantSidebar } from "@/components/ParticipantSidebar";
 import { SettingsForm } from "@/components/SettingsForm";
 import { PhoneSettingsForm } from "@/components/PhoneSettingsForm";
 import type { AccountSettings } from "@/lib/account-settings";
@@ -13,7 +13,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings | Humor Study" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: {
+  searchParams?: Promise<{ section?: string | string[] }>;
+}) {
+  const current = (await searchParams)?.section === "notifications" ? "notifications" : "settings";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -38,7 +41,7 @@ export default async function SettingsPage() {
         className="mx-auto min-h-0 w-full max-w-2xl flex-1 space-y-6 overflow-y-auto overscroll-contain p-1"
       >
         <Link
-          href="/"
+          href="/?view=progress"
           className="inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-[var(--muted)] transition hover:text-[var(--foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"
         >
           <ArrowLeftIcon className="h-4 w-4" aria-hidden />
@@ -64,7 +67,7 @@ export default async function SettingsPage() {
           )}
         </section>
       </main>
-      <AccountMenu displayName={displayName} email={user.email} signOutAction={signOut} />
+      <ParticipantSidebar current={current} placement="fixed" displayName={displayName} email={user.email} signOutAction={signOut} />
     </div>
   );
 }
