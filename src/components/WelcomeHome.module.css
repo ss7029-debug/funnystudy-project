@@ -1,22 +1,23 @@
 .palette {
-  --welcome-paper: #fbe89d;
-  --welcome-ink: #2d3059;
+  --welcome-yellow: #fbe89d;
+  --welcome-navy: #2d3059;
+  --welcome-paper: var(--welcome-yellow);
+  --welcome-ink: var(--welcome-navy);
+  --welcome-surface: #fff7dc;
   --welcome-scale: .9;
 }
 
 :global(:root[data-theme="dark"]) .palette {
   --welcome-paper: #1d203b;
-  --welcome-ink: #fbe89d;
+  --welcome-surface: #252948;
+  --welcome-ink: var(--welcome-yellow);
 }
 
 .page {
   composes: palette;
   --welcome-button-text: #fff;
   --welcome-button-hover: #22254a;
-  position: fixed;
-  inset: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  min-height: 100dvh;
   background: var(--welcome-paper);
   color: var(--welcome-ink);
 }

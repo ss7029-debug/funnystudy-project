@@ -2,15 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PolicyPage } from "@/components/PolicyPage";
+import { getParticipantNavProfile } from "@/lib/participant-nav-profile";
 
 export const metadata: Metadata = {
   title: "Notification Terms | Humor Study",
   description: "Optional email and automated phone reminders, frequency, consent, and opt-out choices.",
 };
 
-export default function NotificationTermsPage() {
+export default async function NotificationTermsPage({ searchParams }: {
+  searchParams?: Promise<{ view?: string | string[] }>;
+}) {
+  const profile = (await searchParams)?.view === "participant" ? await getParticipantNavProfile() : null;
   return (
-    <PolicyPage title="Notification Terms">
+    <PolicyPage title="Notification Terms" profile={profile}>
       <section>
         <h2>Optional study reminders</h2>
         <p>Sparkling Javascript, Inc. operates Humor Study reminders. Choosing Yes for a channel in <Link href="/settings">Settings</Link> or the prompt after sign-in requests reminders through that channel. Email, text message, and phone call are independent choices. No, Skip, and Not answered do not give permission to send reminders.</p>

@@ -2,15 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PolicyPage } from "@/components/PolicyPage";
+import { getParticipantNavProfile } from "@/lib/participant-nav-profile";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Humor Study",
   description: "How Humor Study handles account, study, and notification information.",
 };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage({ searchParams }: {
+  searchParams?: Promise<{ view?: string | string[] }>;
+}) {
+  const profile = (await searchParams)?.view === "participant" ? await getParticipantNavProfile() : null;
   return (
-    <PolicyPage title="Privacy Policy">
+    <PolicyPage title="Privacy Policy" profile={profile}>
       <section>
         <h2>Who we are</h2>
         <p>Humor Study at www.humorstudy.org is operated by Sparkling Javascript, Inc. This policy explains how we use information when you sign in, participate in a humor study, or request notifications. For privacy questions, contact <a href="mailto:michael@sparklingjavascript.com">michael@sparklingjavascript.com</a>.</p>

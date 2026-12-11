@@ -22,7 +22,7 @@ function loadModule(path, imports = {}) {
   new Function("require", "module", "exports", outputText)(
     (name) => Object.hasOwn(imports, name) ? imports[name] : name === "@/lib/auth-origin" ? authOriginModule : name.endsWith("CategoryPage.module.css")
       ? { default: { page: "category-page-scope", navigation: "category-navigation-scope", account: "category-account-scope" } }
-      : require(name),
+      : name.endsWith("ParticipantPage.module.css") ? { default: {} } : require(name),
     loadedModule,
     loadedModule.exports
   );
@@ -45,6 +45,16 @@ const Link = ({ children, ...props }) => {
   return createElement("a", props, children);
 };
 const policyLinksModule = loadModule("src/components/PolicyLinks.tsx", { "next/link": { default: Link } });
+const backLinkModule = loadModule("src/components/BackLink.tsx", { "next/link": { default: Link } });
+const participantPageModule = loadModule("src/components/ParticipantPage.tsx", {
+  "@/app/profile-actions": { signOut: async () => {} },
+  "./BackLink": backLinkModule,
+  "./ParticipantSidebar": { ParticipantSidebar: () => null },
+  "./WelcomeHome": {
+    FunnyStudyHeader: ({ children, actions }) => createElement("header", null, children, "FunnyStudy", actions),
+  },
+  "./WelcomeHome.module.css": { default: { palette: "welcome-palette" } },
+});
 const authCookieModule = loadModule("src/lib/supabase/authCookies.ts");
 const initialProfile = {
   id: "participant-a", first_name: "Test", last_name: "Participant",
@@ -184,6 +194,7 @@ function createScenario({ signedIn = true, readError = false, writeError = false
     },
     "@/components/SubmitButton": submitModule,
     "@/components/PolicyLinks": policyLinksModule,
+    "@/components/ParticipantPage": participantPageModule,
     "next/cache": { revalidatePath: (...args) => invalidations.push(args) },
     "next/navigation": { redirect: (path) => { throw new Redirect(path); } },
     "next/link": { default: Link },
@@ -208,15 +219,28 @@ function createScenario({ signedIn = true, readError = false, writeError = false
     "./PolicyLinks": policyLinksModule,
   });
   const page = loadModule("src/app/settings/page.tsx", { ...imports, "@/components/SettingsForm": form,
-    "@/components/PhoneSettingsForm": phoneForm });
+    "@/components/AppearanceSettings": { AppearanceSettings: () => null } });
   const notificationActions = loadModule("src/app/notification-preferences/actions.ts", imports);
-  const notificationPage = loadModule("src/app/notification-preferences/page.tsx", { ...imports, "./actions": notificationActions }).default;
+  const reminderForm = loadModule("src/components/ReminderPreferencesForm.tsx", {
+    "@/app/notification-preferences/actions": notificationActions,
+    "@/lib/account-settings": settingsModule,
+    "./PolicyLinks": policyLinksModule,
+    "./SubmitButton": submitModule,
+  });
+  const notificationPage = loadModule("src/app/notification-preferences/page.tsx", {
+    ...imports,
+    "./actions": notificationActions,
+    "@/components/ReminderPreferencesForm": reminderForm,
+    "@/components/PhoneSettingsForm": phoneForm,
+  }).default;
   return {
     notificationActions, notificationPage, cookieValues, cookieOptions,
     rows, requests, invalidations, clientOptions, user, phoneRequests,
     save: (data) => actions.updateAccountSettings(settingsModule.INITIAL_SETTINGS_STATE, data),
+    saveReminders: (data) => notificationActions.updateReminderPreferences(settingsModule.INITIAL_SETTINGS_STATE, data),
+    renderReminders: async () => renderToStaticMarkup(await notificationPage({})),
     savePhone: (data) => phoneActions.updatePhoneNumber(phoneModule.phoneSettingsForUser(user), data),
-    render: async () => renderToStaticMarkup(await page.default({})),
+    render: async (props = {}) => renderToStaticMarkup(await page.default(props)),
   };
 }
 
@@ -243,7 +267,7 @@ function preferenceData(preference = "notify_new_study_email", next = "/study/42
 
 test("nullable settings remain unanswered when saving only a name change", async () => {
   const scenario = createScenario({ profileFields: unanswered });
-  const html = await scenario.render();
+  const html = await scenario.renderReminders();
   const data = formData();
   for (const { name } of settingsModule.NOTIFICATION_SETTINGS) {
     assert.equal(selectedPreference(html, name), "unanswered");
@@ -288,7 +312,7 @@ test("Skip leaves NULL in the database, uses a user-scoped session cookie, and a
   assert.equal(scenario.cookieOptions[0].httpOnly, true);
   assert.equal(scenario.cookieOptions[0].sameSite, "lax");
   assert.equal(scenario.cookieOptions[0].maxAge, undefined);
-  assert.match(renderToStaticMarkup(await scenario.notificationPage({})), /Would you like to receive a text message/);
+  assert.match(renderToStaticMarkup(await scenario.notificationPage({ searchParams: Promise.resolve({ next: "/" }) })), /Would you like to receive a text message/);
 });
 
 test("all skipped choices finish without a home redirect loop and retain NULL preferences", async () => {
@@ -352,16 +376,24 @@ test("notification return paths cannot redirect off-site or back into the prompt
   }
 });
 
-test("settings load only the signed-in profile and hydrate its name and independent preferences", async () => {
+test("Settings and Notification Preferences load distinct forms for the signed-in participant", async () => {
   const scenario = createScenario();
-  const html = await scenario.render();
-  assert.ok(html.includes('name="first_name"') && html.includes('value="Test"'));
-  assert.ok(html.includes('name="last_name"') && html.includes('value="Participant"'));
-  assert.equal(selectedPreference(html, "notify_new_study_email"), "off");
-  assert.equal(selectedPreference(html, "notify_new_study_sms"), "on");
-  assert.equal(selectedPreference(html, "notify_new_study_phone_call"), "off");
-  assert.ok(html.includes("Save changes") && html.includes('id="settings-content"'));
-  assert.deepEqual(scenario.requests[0].filters, [["id", "participant-a"]]);
+  const settings = await scenario.render();
+  assert.match(settings, /name="first_name"[^>]*value="Test"/);
+  assert.match(settings, /name="last_name"[^>]*value="Participant"/);
+  const emailField = settings.match(/<input[^>]*type="email"[^>]*>/)?.[0];
+  assert.ok(emailField?.includes('readOnly=""') && emailField.includes('value="participant@example.test"'));
+  assert.ok(settings.includes("Save changes") && settings.includes('id="settings-root"'));
+  assert.doesNotMatch(settings, /<select|name="phone"/);
+  const notifications = await scenario.renderReminders();
+  assert.equal(selectedPreference(notifications, "notify_new_study_email"), "off");
+  assert.equal(selectedPreference(notifications, "notify_new_study_sms"), "on");
+  assert.equal(selectedPreference(notifications, "notify_new_study_phone_call"), "off");
+  assert.match(notifications, /Phone Verification/);
+  assert.doesNotMatch(notifications, /name="(?:first_name|last_name)"/);
+  assert.deepEqual(scenario.requests.map(({ filters }) => filters), [[["id", "participant-a"]], [["id", "participant-a"]]]);
+  await assert.rejects(scenario.render({ searchParams: Promise.resolve({ section: "notifications" }) }),
+    (error) => error.path === "/notification-preferences");
 });
 
 function phoneData(operation, values = {}) {
@@ -379,7 +411,7 @@ test("phone verification requests normalize country-coded numbers without changi
   assert.equal(result.pendingPhone, "+12125551234");
   assert.deepEqual(scenario.phoneRequests, [{ operation: "send", payload: { phone: "+12125551234" } }]);
   assert.deepEqual(scenario.requests, []);
-  assert.deepEqual(scenario.invalidations, [["/settings"]]);
+  assert.deepEqual(scenario.invalidations, [["/notification-preferences"]]);
   assert.equal(scenario.rows[0].notify_new_study_email, false);
 });
 
@@ -409,7 +441,7 @@ test("phone verification uses the signed-in account's pending number and reloads
   assert.equal(result.verifiedPhone, "+12125551234");
   assert.equal(result.pendingPhone, "");
   assert.deepEqual(scenario.phoneRequests, [{ operation: "verify", payload: { phone: "+12125551234", token: "123456", type: "phone_change" } }]);
-  const html = await scenario.render();
+  const html = await scenario.renderReminders();
   assert.ok(html.includes("Verified number: +12125551234"));
   assert.ok(!html.includes('name="code"'));
 });
@@ -465,39 +497,46 @@ test("provider failures and rate limiting do not claim a verification code was s
   }
 });
 
-test("saving trims names, sets all three channels, ignores submitted identity/admin fields, and reloads saved values", async () => {
+test("name and reminder saves update only their own fields and preserve the other participant", async () => {
   const scenario = createScenario();
-  const data = formData({ first: "  Jane  ", last: " Doe ", channels: ["notify_new_study_email", "notify_new_study_phone_call"] });
-  data.set("id", "participant-b");
-  data.set("is_superadmin", "true");
-  const result = await scenario.save(data);
-  assert.equal(result.status, "success");
+  const names = formData({ first: "  Jane  ", last: " Doe " });
+  for (const [key, value] of [["id", "participant-b"], ["is_superadmin", "true"], ["email", "forged@example.test"]]) {
+    names.set(key, value);
+  }
+  assert.equal((await scenario.save(names)).status, "success");
   assert.deepEqual(scenario.requests[0].payload, {
     first_name: "Jane", last_name: "Doe", modified_by_user_id: "participant-a",
-    notify_new_study_email: true, notify_new_study_sms: false, notify_new_study_phone_call: true,
   });
-  assert.deepEqual(scenario.requests[0].filters, [["id", "participant-a"]]);
-  assert.equal(scenario.requests[0].selection, "id");
-  assert.deepEqual(scenario.clientOptions[0], { allowCookieWrite: true });
+  assert.equal(scenario.rows[0].notify_new_study_sms, true);
+
+  const reminders = formData({ first: "Ignored", last: "Also ignored", channels: ["notify_new_study_email", "notify_new_study_phone_call"] });
+  reminders.set("id", "participant-b");
+  assert.equal((await scenario.saveReminders(reminders)).status, "success");
+  assert.deepEqual(scenario.requests[1].payload, {
+    notify_new_study_email: true, notify_new_study_sms: false, notify_new_study_phone_call: true, modified_by_user_id: "participant-a",
+  });
+  for (const request of scenario.requests) {
+    assert.deepEqual(request.filters, [["id", "participant-a"]]);
+    assert.equal(request.selection, "id");
+  }
+  assert.deepEqual(scenario.clientOptions, [{ allowCookieWrite: true }, { allowCookieWrite: true }]);
   assert.equal(scenario.rows[1].first_name, "Other");
-  assert.deepEqual(scenario.invalidations, [["/", "layout"]]);
-  const html = await scenario.render();
-  assert.ok(html.includes('value="Jane"') && html.includes('value="Doe"'));
-  assert.equal(selectedPreference(html, "notify_new_study_email"), "on");
-  assert.equal(selectedPreference(html, "notify_new_study_sms"), "off");
+  assert.deepEqual(scenario.invalidations, [["/", "layout"], ["/", "layout"]]);
+  assert.match(await scenario.render(), /value="Jane".*value="Doe"/);
+  assert.equal(selectedPreference(await scenario.renderReminders(), "notify_new_study_email"), "on");
 });
 
 test("No choices explicitly save false so users can opt out of every notification", async () => {
   const scenario = createScenario();
-  assert.equal((await scenario.save(formData({ channels: settingsModule.NOTIFICATION_SETTINGS.map(({ name }) => name) }))).status, "success");
-  assert.equal((await scenario.save(formData())).status, "success");
+  assert.equal((await scenario.saveReminders(formData({ channels: settingsModule.NOTIFICATION_SETTINGS.map(({ name }) => name) }))).status, "success");
+  assert.equal((await scenario.saveReminders(formData())).status, "success");
   for (const { name } of settingsModule.NOTIFICATION_SETTINGS) assert.equal(scenario.rows[0][name], false);
 });
 
-test("signed-out settings reads and writes redirect before accessing profiles", async () => {
+test("signed-out Settings and Notification Preferences redirect before accessing profiles", async () => {
   const scenario = createScenario({ signedIn: false });
-  await assert.rejects(scenario.render, (error) => error.path === "/login");
-  await assert.rejects(() => scenario.save(formData()), (error) => error.path === "/login");
+  for (const read of [scenario.render, scenario.renderReminders]) await assert.rejects(read, (error) => error.path === "/login");
+  for (const save of [scenario.save, scenario.saveReminders]) await assert.rejects(() => save(formData()), (error) => error.path === "/login");
   assert.deepEqual(scenario.requests, []);
 });
 
@@ -521,13 +560,13 @@ test("invalid or duplicate notification choices cannot be interpreted as opt-ins
       const scenario = createScenario();
       const data = formData();
       data.set(name, value);
-      assert.equal((await scenario.save(data)).status, "error");
+      assert.equal((await scenario.saveReminders(data)).status, "error");
       assert.deepEqual(scenario.requests, []);
     }
     const scenario = createScenario();
     const data = formData();
     data.append(name, "on");
-    assert.equal((await scenario.save(data)).status, "error");
+    assert.equal((await scenario.saveReminders(data)).status, "error");
     assert.deepEqual(scenario.requests, []);
   }
 });
@@ -558,6 +597,7 @@ test("the shared account menu places Settings directly above Sign out", () => {
   const { AccountMenu } = loadModule("src/components/AccountMenu.tsx", {
     react: { ...require("react"), useState: () => [true, () => {}] },
     "next/link": { default: Link },
+    "./BackLink": backLinkModule,
     "./theme/ThemeProvider": { useTheme: () => ({ theme: "system", resolvedTheme: "light", setTheme() {} }) },
     "./SubmitButton": submitModule,
   });
@@ -578,18 +618,18 @@ test("the shared account menu places Settings directly above Sign out", () => {
 test("native action resets are cancelled so controlled notification choices remain visible", () => {
   const nativeForm = new EventTarget();
   const effects = [];
-  const { SettingsForm } = loadModule("src/components/SettingsForm.tsx", {
+  const { ReminderPreferencesForm } = loadModule("src/components/ReminderPreferencesForm.tsx", {
     react: {
       ...require("react"),
       useRef: () => ({ current: nativeForm }),
       useEffect: (effect) => effects.push(effect),
     },
-    "@/app/settings/actions": { updateAccountSettings: async () => settingsModule.INITIAL_SETTINGS_STATE },
+    "@/app/notification-preferences/actions": { updateReminderPreferences: async () => settingsModule.INITIAL_SETTINGS_STATE },
     "@/lib/account-settings": settingsModule,
     "./SubmitButton": submitModule,
     "./PolicyLinks": policyLinksModule,
   });
-  renderToStaticMarkup(createElement(SettingsForm, { initialSettings: initialProfile }));
+  renderToStaticMarkup(createElement(ReminderPreferencesForm, { initialPreferences: initialProfile }));
   const cleanup = effects[0]();
   const reset = new Event("reset", { cancelable: true });
   assert.equal(nativeForm.dispatchEvent(reset), false);
@@ -598,12 +638,12 @@ test("native action resets are cancelled so controlled notification choices rema
   assert.equal(nativeForm.dispatchEvent(new Event("reset", { cancelable: true })), true);
 });
 
-test("Settings and the text opt-in prompt disclose frequency, costs, opt-out and policy links", async () => {
+test("Notification Preferences and the text opt-in prompt disclose frequency, costs, opt-out and policy links", async () => {
   const scenario = createScenario({ profileFields: { notify_new_study_sms: null } });
-  const html = await scenario.render();
+  const html = await scenario.renderReminders();
   const prompt = renderToStaticMarkup(await scenario.notificationPage({ searchParams: Promise.resolve({ next: "/" }) }));
   for (const markup of [html, prompt]) {
-    for (const text of ["Reply STOP", "HELP", "Message and data rates may apply", "at most once daily", 'href="/privacy"', 'href="/sms-terms"']) assert.ok(markup.includes(text), text);
+    for (const text of ["Reply STOP", "HELP", "Message and data rates may apply", "at most once daily", 'href="/privacy?view=participant"', 'href="/sms-terms?view=participant"']) assert.ok(markup.includes(text), text);
   }
   const consentInput = html.match(/<input[^>]*name="verification_sms_consent"[^>]*>/)?.[0];
   assert.ok(consentInput);
@@ -628,7 +668,7 @@ test("policy pages are public without an Auth lookup and neighboring routes stay
     assert.deepEqual(await proxy(request(path)), { redirected: "/login" });
   }
   assert.equal(authLookups, 11);
-  const policyPageModule = loadModule("src/components/PolicyPage.tsx", { "next/link": { default: Link }, "./PolicyLinks": policyLinksModule });
+  const policyPageModule = loadModule("src/components/PolicyPage.tsx", { "./ParticipantPage": participantPageModule, "./PolicyLinks": policyLinksModule });
   for (const path of policies) {
     const page = loadModule(`src/app/${path}/page.tsx`, {
       "next/link": { default: Link },
@@ -641,7 +681,8 @@ test("policy pages are public without an Auth lookup and neighboring routes stay
     assert.ok(html.includes("Sparkling Javascript, Inc."));
     assert.ok(html.includes("michael@sparklingjavascript.com"));
     for (const destination of policies) assert.ok(html.includes(`href="/${destination}"`));
-    assert.ok(html.includes("overflow-y-auto"));
+    assert.match(html, /data-document-page="true"/);
+    assert.doesNotMatch(html, /overflow-y-auto|100svh/);
   }
 });
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "./BackLink";
 import type { StudyParticipation } from "@/lib/study-participation";
 import { parseStudyStats } from "@/lib/study-stats";
 
@@ -33,9 +33,7 @@ export function CompletedStudy({ participation }: { participation: StudyParticip
           )}
         </div>
         <div className="shrink-0 pt-4">
-          <Link href="/?view=progress" className="inline-flex w-full justify-center rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--accent-contrast)]">
-            Back to studies
-          </Link>
+          <BackLink href="/?view=progress">Back to studies</BackLink>
         </div>
       </div>
     </div>

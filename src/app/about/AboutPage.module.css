@@ -1,16 +1,9 @@
 .page {
-  --about-card: #fff7dc;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
 
-:global(:root[data-theme="dark"]) .page {
-  --about-card: #252948;
-}
-
 .scroll {
-  overflow: auto;
-  overscroll-behavior: contain;
   padding: clamp(1.25rem, 4.5vh, 3.5rem)
     max(1rem, env(safe-area-inset-right, 0px))
     max(2rem, env(safe-area-inset-bottom, 0px))
@@ -51,7 +44,7 @@
   gap: clamp(.85rem, 3vw, 1.5rem);
   padding: clamp(1rem, 3.5vw, 1.75rem);
   border-radius: 1.25rem;
-  background: var(--about-card);
+  background: var(--welcome-surface);
 }
 
 .card .cardIcon {

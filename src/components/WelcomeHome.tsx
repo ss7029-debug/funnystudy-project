@@ -44,7 +44,7 @@ export function FunnyStudyHeader({ children, actions }: { children: ReactNode; a
 
 export function WelcomeHome({ children }: { children: ReactNode }) {
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-document-page>
       <div className={styles.frame}>
         <div className={styles.illustrations} aria-hidden="true">
           <Smiley face={faces[0]} className={styles.upperLeft} />

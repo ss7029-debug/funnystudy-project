@@ -33,7 +33,7 @@ export default async function AboutPage() {
   if (!profile) redirect("/login");
 
   return (
-    <div className={`${welcomeStyles.page} ${styles.page}`}>
+    <div className={`${welcomeStyles.page} ${styles.page}`} data-document-page>
       <FunnyStudyHeader>
         <ParticipantSidebar current="about" {...profile} signOutAction={signOut} />
       </FunnyStudyHeader>

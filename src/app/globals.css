@@ -203,6 +203,12 @@ body {
   transition: background 200ms ease, color 200ms ease;
 }
 
+html:has([data-document-page]),
+body:has([data-document-page]) {
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
 .glass-panel {
   background: var(--panel-gradient);
   background-clip: border-box;
@@ -843,27 +849,23 @@ button[aria-busy="true"] {
 .progress-page {
   display: flex;
   flex-direction: column;
-  height: 100svh;
-  height: 100dvh;
-  min-height: 0;
+  min-height: 100dvh;
   color: var(--progress-ink);
   background: var(--progress-bg);
 }
 .progress-scroll {
+  display: flex;
   flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-gutter: stable both-edges;
+  min-width: 0;
 }
 .progress-content {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
   width: min(100%, 52rem);
   margin-inline: auto;
-  padding: clamp(1.5rem, 5vh, 3.5rem) 1.25rem calc(6rem + env(safe-area-inset-bottom));
+  padding: clamp(1.5rem, 5vh, 3.5rem) 1.25rem max(2rem, env(safe-area-inset-bottom));
 }
+.progress-map-page .progress-content { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 .progress-map {
   width: min(100%, 40rem);
   margin: auto;
@@ -960,9 +962,11 @@ button[aria-busy="true"] {
 .progress-back {
   display: inline-flex;
   align-items: center;
-  gap: .65rem;
+  justify-content: center;
+  gap: .5rem;
   min-height: 2.75rem;
-  padding: .7rem 1rem;
+  padding: .6rem .9rem;
+  line-height: 1.25;
   border: 1px solid var(--progress-border);
   border-radius: 1rem;
   background: var(--account-soft);
@@ -971,7 +975,11 @@ button[aria-busy="true"] {
   font-size: 1rem;
   font-weight: 650;
 }
-.progress-back svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+.progress-back svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.progress-back:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+@media (max-width: 30rem) {
+  .progress-back { padding-inline: .5rem; gap: .25rem; font-size: .8rem; }
+}
 .progress-category-header { margin-block: 2.5rem 2rem; text-align: center; }
 .progress-category-header h1 { margin-block: .5rem; font-size: clamp(1.9rem, 6vw, 2.6rem); font-weight: 800; letter-spacing: -.04em; }
 .progress-study-total { color: var(--progress-muted); font-size: 1rem; font-weight: 500; }
@@ -996,7 +1004,7 @@ button[aria-busy="true"] {
 .account-menu-trigger { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .6rem .9rem; border: 1px solid var(--account-border); border-radius: 1rem; background: var(--account-soft); color: var(--account-ink); font-weight: 650; }
 .account-menu-trigger:focus-visible { outline: 3px solid var(--account-ink); outline-offset: 3px; }
 /* AccountMenu appears last in shared pages. Its control occupies a reserved top bar. */
-body:has(#account-menu-root, [data-participant-nav="fixed"]) { padding-top: calc(4.75rem + env(safe-area-inset-top, 0px)); }
-body :is(#home-root, #settings-root, #numeric-study-root, #demographics-root, #notification-preferences-root) { height: calc(100dvh - 4.75rem - env(safe-area-inset-top, 0px)); min-height: 0; }
+body:has(#account-menu-root) { padding-top: calc(4.75rem + env(safe-area-inset-top, 0px)); }
+body :is(#numeric-study-root, #demographics-root) { height: calc(100dvh - 4.75rem - env(safe-area-inset-top, 0px)); min-height: 0; }
 
 .progress-category > .progress-category-header { margin-block: .25rem 1.5rem; }

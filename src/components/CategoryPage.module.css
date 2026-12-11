@@ -1,7 +1,5 @@
 /* Category-only layout. The homepage and other account-menu pages keep their layout. */
-:global(body):has(:global(#home-root).page) { padding-top: 0; }
-:global(#home-root).page { height: 100dvh; min-height: 0; width: 100%; --progress-paper: var(--progress-yellow); }
-.page > :global(.progress-scroll) { flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; }
+.page:global(#home-root) { --progress-paper: var(--progress-yellow); }
 .navigation {
   display: flex;
   flex: 0 0 auto;

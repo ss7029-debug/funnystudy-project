@@ -34,7 +34,7 @@ export async function updatePhoneNumber(
         ? "Please wait a minute before requesting another code."
         : "We couldn’t send a verification code. Please try again." };
     }
-    revalidatePath("/settings");
+    revalidatePath("/notification-preferences");
     return { ...state, pendingPhone: phone, status: "sent", message: `A verification code is on its way to ${phone}.` };
   }
 
@@ -52,7 +52,7 @@ export async function updatePhoneNumber(
     if (error || !data.user || data.user.id !== user.id || !data.user.phone_confirmed_at) {
       return { ...state, status: "error", message: "That code is invalid or has expired. Try again or request a new code." };
     }
-    revalidatePath("/settings");
+    revalidatePath("/notification-preferences");
     return { ...phoneSettingsForUser(data.user), status: "verified", message: "Phone number verified." };
   }
   return { ...state, status: "error", message: "Please choose a valid phone verification action." };

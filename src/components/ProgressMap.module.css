@@ -10,7 +10,6 @@
   --progress-active: color-mix(in srgb, var(--welcome-paper) 73%, white);
   --progress-missed: color-mix(in srgb, var(--welcome-paper) 32%, #f8dfd6);
   --progress-upcoming: color-mix(in srgb, var(--welcome-paper) 30%, #e5f0dc);
-  height: 100dvh;
   background: var(--welcome-paper);
   color: var(--welcome-ink);
   color-scheme: light;

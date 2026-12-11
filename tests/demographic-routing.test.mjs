@@ -31,6 +31,7 @@ function loadModule(path, imports = {}) {
   return loadedModule.exports;
 }
 
+const backLinkModule = loadModule("src/components/BackLink.tsx");
 const settingsModule = loadModule("src/lib/account-settings.ts");
 const skips = loadModule("src/lib/demographic-skips.ts");
 const urls = loadModule("src/lib/url.ts");
@@ -44,6 +45,7 @@ const completionStats = { likedCount: 1, viewedCount: 3, medianVoteTimeMs: 1200,
 const profileId = "participant-a";
 const NullComponent = () => null;
 const accountMenuModule = loadModule("src/components/AccountMenu.tsx", {
+  "./BackLink": backLinkModule,
   "./theme/ThemeProvider": { useTheme: () => ({ theme: "light", resolvedTheme: "light", setTheme() {} }) },
   "./SubmitButton": { SubmitButton: NullComponent },
 });
@@ -333,6 +335,7 @@ function createScenario({
     },
   };
   const imports = {
+    "@/components/BackLink": backLinkModule,
     "next/headers": { cookies: async () => cookieStore },
     "next/navigation": { redirect: (path) => { throw new Redirect(path); } },
     "next/server": { NextResponse: { redirect: (url, status) => ({ url, status, cookies: { set() {} } }) } },
@@ -367,14 +370,17 @@ function createScenario({
   const demographics = loadModule("src/lib/demographics.ts", imports);
   imports["@/lib/demographics"] = demographics;
   imports["@/components/CaptionVoteSection"] = loadModule("src/components/CaptionVoteSection.tsx", {
+    "./BackLink": backLinkModule,
     "./CaptionVoteFlow": { CaptionVoteFlow: NullComponent },
     "@/lib/study-participation": participationModule,
     "@/components/CompletedStudy": loadModule("src/components/CompletedStudy.tsx", {
       "@/lib/study-stats": statsModule,
+      "./BackLink": backLinkModule,
     }),
   });
   imports["@/components/ParticipantSidebar"] = loadModule("src/components/ParticipantSidebar.tsx", {
     "./SubmitButton": { SubmitButton: NullComponent },
+    "./PolicyLinks": loadModule("src/components/PolicyLinks.tsx"),
     "./theme/ThemeProvider": { useTheme: () => ({ theme: "light", resolvedTheme: "light", setTheme() {} }) },
     "./theme/ThemeSelector": { THEME_OPTIONS: [] },
     "./ParticipantSidebar.module.css": { default: {} },
@@ -422,7 +428,7 @@ test("welcome follows onboarding and links to About without loading studies itse
   assert.match(welcome, /href="\/about"[^>]*>Explore FunnyStudy/);
   assert.match(welcome, /aria-current="page" href="\/"/);
   assert.match(welcome, /href="\/\?view=progress"[^>]*>/);
-  assert.match(welcome, /href="\/settings\?section=notifications#notification-preferences"/);
+  assert.match(welcome, /href="\/notification-preferences"/);
   assert.match(welcome, /aria-label="Open navigation"/);
   assert.doesNotMatch(welcome, /Study categories|Your Study Stats/);
   assert.equal(scenario.studyLoads, 0);
@@ -553,7 +559,7 @@ test("home lists public studies across all dates after demographics and links to
   assert.ok(scenario.captionLoads.every((scope) => scope.studyId === 1));
   const studyHtml = renderToStaticMarkup(page);
   assert.match(studyHtml, /No captions available for this study/);
-  assert.match(studyHtml, /href="\/\?view=progress"[^>]*>Back to studies<\/a>/);
+  assert.match(studyHtml, /href="\/\?view=progress"[^>]*><svg[^>]*>.*?<\/svg><span>Back to studies<\/span><\/a>/);
   assert.doesNotMatch(studyHtml, /No studies available|No studies available/);
 });
 
@@ -1149,12 +1155,12 @@ test("category controls have concise text, accessible labels and centered date a
   assert.match(html, /align-self:start;justify-self:center;margin-top:1.65rem/);
 });
 
-test("category header stays before the scroll region and cannot take its viewport height", async () => {
+test("category header precedes content in the document scroll layout", async () => {
   const scenario = createScenario({ answered: [1, 2], studies: Array.from({ length: 47 }, (_, i) => studyRow(i + 1, {
     start_datetime_utc: "2020-01-01T00:00:00Z", end_datetime_utc: "2020-02-01T00:00:00Z",
   })) });
   const html = renderToStaticMarkup(await scenario.home({ searchParams: Promise.resolve({ category: "missed" }) }));
-  assert.match(html, /class="progress-page category-page-scope progress-map-scope welcome-palette" style="height:100dvh;min-height:0"/);
+  assert.match(html, /class="progress-page category-page-scope progress-map-scope welcome-palette" data-document-page="true"/);
   assert.ok(html.indexOf('<div class="account-navigation') < html.indexOf('<main id="home-content"'));
   assert.match(html, /class="account-navigation[^\"]*"[^>]*style="[^"]*flex:0 0 auto;position:relative;inset:auto;height:auto/);
   assert.match(html, /data-participant-nav="inline"/);
@@ -1164,8 +1170,7 @@ test("category header stays before the scroll region and cannot take its viewpor
   assert.equal([...html.matchAll(/class="progress-card-status"/g)].length, 47);
   assert.equal([...html.matchAll(/class="account-navigation /g)].length, 1);
   const css = readFileSync("src/components/CategoryPage.module.css", "utf8");
-  assert.match(css, /:global\(body\):has\(:global\(#home-root\)\.page\) \{ padding-top: 0/);
-  assert.match(css, /flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto/);
+  assert.doesNotMatch(css, /height:\s*100dvh|overflow-y:\s*auto/);
   assert.doesNotMatch(css, /position:\s*(fixed|absolute)|margin[^;]*-\d/);
   const globalCss = readFileSync("src/app/globals.css", "utf8");
   assert.doesNotMatch(globalCss, /body\s+:is\(:has\(/);

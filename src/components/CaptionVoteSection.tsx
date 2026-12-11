@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "./BackLink";
 import { useEffect, useState } from "react";
 import { CompletedStudy } from "@/components/CompletedStudy";
 import { isStudyCompleted, type StudyParticipation } from "@/lib/study-participation";
@@ -104,12 +104,7 @@ export function CaptionVoteSection({
             <p className="mt-3 text-sm leading-6 text-[var(--soft)] sm:text-base">
               Please choose another study or check back later.
             </p>
-            <Link
-              href="/?view=progress"
-              className="mt-6 inline-flex rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--accent-contrast)] transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"
-            >
-              Back to studies
-            </Link>
+            <div className="mt-6"><BackLink href="/?view=progress">Back to studies</BackLink></div>
           </div>
         ) : (
           <CaptionVoteFlow

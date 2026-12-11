@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
+import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 
 import { saveDemographicQuestionAnswerSelection } from "@/app/demographics/actions";
 import type { DemographicQuestion } from "@/lib/demographics";
@@ -431,23 +431,16 @@ function PreviousButton({
 
   return (
     <div className="flex justify-start">
-      <div
+      <button
         key={previousState.questionIndex}
-        className="demographic-previous-affordance pointer-events-auto flex items-center gap-2"
+        type="button"
+        className="demographic-previous-affordance progress-back pointer-events-auto"
         style={{ animationDuration: `${PREVIOUS_WINDOW_MS}ms` }}
+        onClick={onPrevious}
       >
-        <button
-          type="button"
-          aria-label="Go back to previous question"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--panel-border)] bg-[var(--surface-muted)] text-[var(--foreground)] transition hover:-translate-x-0.5 hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"
-          onClick={onPrevious}
-        >
-          <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden />
-        </button>
-        <span className="text-xs text-[var(--soft)]">
-          Back to change your last answer
-        </span>
-      </div>
+        <ArrowLeftIcon width={18} height={18} aria-hidden="true" />
+        <span>Back to change your last answer</span>
+      </button>
     </div>
   );
 }

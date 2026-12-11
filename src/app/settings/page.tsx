@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { ArrowRightStartOnRectangleIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 
 import { signOut } from "@/app/profile-actions";
-import { ParticipantSidebar } from "@/components/ParticipantSidebar";
+import { AppearanceSettings } from "@/components/AppearanceSettings";
+import { ParticipantPage } from "@/components/ParticipantPage";
 import { SettingsForm } from "@/components/SettingsForm";
-import { PhoneSettingsForm } from "@/components/PhoneSettingsForm";
-import type { AccountSettings } from "@/lib/account-settings";
-import { phoneSettingsForUser } from "@/lib/phone-settings";
+import { SubmitButton } from "@/components/SubmitButton";
+import styles from "@/components/ParticipantPage.module.css";
+import type { PersonalInformation } from "@/lib/account-settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings | Humor Study" };
@@ -16,58 +16,46 @@ export const metadata: Metadata = { title: "Settings | Humor Study" };
 export default async function SettingsPage({ searchParams }: {
   searchParams?: Promise<{ section?: string | string[] }>;
 }) {
-  const current = (await searchParams)?.section === "notifications" ? "notifications" : "settings";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  if ((await searchParams)?.section === "notifications") redirect("/notification-preferences");
 
-  const { data: settings, error } = await supabase
-    .from("profiles")
-    .select("first_name, last_name, notify_new_study_email, notify_new_study_sms, notify_new_study_phone_call")
-    .eq("id", user.id)
-    .single<AccountSettings>();
+  const { data: personalInformation, error } = await supabase.from("profiles")
+    .select("first_name, last_name").eq("id", user.id).single<PersonalInformation>();
 
   if (error) console.error("[Settings] load profile failed", error);
-  const displayName = [settings?.first_name, settings?.last_name].filter(Boolean).join(" ").trim()
+  const displayName = [personalInformation?.first_name, personalInformation?.last_name].filter(Boolean).join(" ").trim()
     || user.email || "your account";
 
   return (
-    <div
-      id="settings-root"
-      className="relative flex h-[100svh] min-h-[100svh] flex-col overflow-hidden px-4 pt-6 pb-24 text-[var(--foreground)] sm:px-6 sm:pt-10"
-    >
-      <main
-        id="settings-content"
-        className="mx-auto min-h-0 w-full max-w-2xl flex-1 space-y-6 overflow-y-auto overscroll-contain p-1"
-      >
-        <Link
-          href="/?view=progress"
-          className="inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-[var(--muted)] transition hover:text-[var(--foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"
-        >
-          <ArrowLeftIcon className="h-4 w-4" aria-hidden />
-          Back to studies
-        </Link>
-        <section className="glass-panel rounded-3xl p-6 sm:p-8">
-          <header className="mb-7 space-y-2">
-            <h1 className="text-3xl font-bold">Settings</h1>
-            <p className="text-sm text-[var(--muted)]">Update your name and notification preferences.</p>
-          </header>
-          {error || !settings ? (
-            <div role="alert" className="space-y-3">
-              <p className="text-sm text-[var(--error-text)]">We couldn’t load your settings. Please try again.</p>
-              <a href="/settings" className="inline-block rounded-xl border border-[var(--panel-border)] px-4 py-2 text-sm font-semibold">
-                Try again
-              </a>
-            </div>
-          ) : (
-            <>
-              <SettingsForm initialSettings={settings} />
-              <PhoneSettingsForm initialState={phoneSettingsForUser(user)} />
-            </>
-          )}
+    <ParticipantPage id="settings-root" current="settings" profile={{ displayName, email: user.email }}
+      back={{ href: "/?view=progress", label: "Back to studies" }}>
+      <header className="mb-5 space-y-2">
+        <h1 className={styles.title}>Settings</h1>
+        <p className="text-[var(--muted)]">Manage your account and personalize your experience.</p>
+      </header>
+      <div className="space-y-4">
+        {error || !personalInformation ? (
+          <div role="alert" className={`${styles.card} space-y-3`}>
+            <p className="text-[var(--error-text)]">We couldn’t load your settings. Please try again.</p>
+            <a href="/settings" className={`${styles.button} inline-block`}>Try again</a>
+          </div>
+        ) : <SettingsForm initialSettings={personalInformation} email={user.email} />}
+        <AppearanceSettings />
+        <section className={styles.card} aria-labelledby="account-heading">
+          <h2 id="account-heading" className={styles.sectionHeading}>Account</h2>
+          <form action={signOut} className="mt-3">
+            <SubmitButton pendingLabel="Signing out…" className={styles.signOut}>
+              <span className={styles.signOutLabel}>
+                <ArrowRightStartOnRectangleIcon aria-hidden="true" />
+                <span>Sign out</span>
+                <ChevronRightIcon aria-hidden="true" />
+              </span>
+            </SubmitButton>
+          </form>
         </section>
-      </main>
-      <ParticipantSidebar current={current} placement="fixed" displayName={displayName} email={user.email} signOutAction={signOut} />
-    </div>
+      </div>
+    </ParticipantPage>
   );
 }

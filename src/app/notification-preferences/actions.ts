@@ -8,6 +8,8 @@ import {
   buildNotificationPreferencesPath, encodeNotificationSkips, isNotificationPreference,
   notificationNextPath, NOTIFICATION_SKIPS_COOKIE, readNotificationSkips,
 } from "@/lib/notification-preferences";
+import { NOTIFICATION_SETTINGS, type SettingsFormState } from "@/lib/account-settings";
+import type { TablesUpdate } from "@/types/supabase";
 import { createClient } from "@/lib/supabase/server";
 
 async function respondToPreference(formData: FormData, answer: boolean | null) {
@@ -30,7 +32,7 @@ async function respondToPreference(formData: FormData, answer: boolean | null) {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/",
     });
   } else {
-    // A stale form cannot overwrite an answer saved in Settings or another tab.
+    // A stale form cannot overwrite an answer saved in Notification Preferences or another tab.
     const { data, error } = await supabase.from("profiles")
       .update({ [preference]: answer, modified_by_user_id: user.id })
       .eq("id", user.id).is(preference, null).select("id");
@@ -59,4 +61,33 @@ export async function declineNotification(formData: FormData) {
 
 export async function skipNotification(formData: FormData) {
   await respondToPreference(formData, null);
+}
+
+export async function updateReminderPreferences(
+  _previousState: SettingsFormState,
+  formData: FormData
+): Promise<SettingsFormState> {
+  const supabase = await createClient({ allowCookieWrite: true });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const update: TablesUpdate<"profiles"> = { modified_by_user_id: user.id };
+  for (const { name } of NOTIFICATION_SETTINGS) {
+    const values = formData.getAll(name);
+    const choice = values[0];
+    if (values.length !== 1 || typeof choice !== "string" || !["on", "off", "unanswered"].includes(choice)) {
+      return { status: "error", message: "Please select valid notification preferences and try again." };
+    }
+    update[name] = choice === "unanswered" ? null : choice === "on";
+  }
+
+  const { data, error } = await supabase.from("profiles")
+    .update(update).eq("id", user.id).select("id").single();
+  if (error || !data) {
+    console.error("[Notifications] save preferences failed", error);
+    return { status: "error", message: "We couldn’t save your preferences. Please try again." };
+  }
+
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Notification preferences saved." };
 }

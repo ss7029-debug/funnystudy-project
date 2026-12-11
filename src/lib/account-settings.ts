@@ -6,14 +6,9 @@ export const NOTIFICATION_SETTINGS = [
   { name: "notify_new_study_phone_call", label: "Phone call" },
 ] as const;
 
-export type AccountSettings = Pick<
-  Tables<"profiles">,
-  | "first_name"
-  | "last_name"
-  | "notify_new_study_email"
-  | "notify_new_study_sms"
-  | "notify_new_study_phone_call"
->;
+export type PersonalInformation = Pick<Tables<"profiles">, "first_name" | "last_name">;
+export type ReminderPreferences = Pick<Tables<"profiles">, (typeof NOTIFICATION_SETTINGS)[number]["name"]>;
+export type AccountSettings = PersonalInformation & ReminderPreferences;
 
 export type SettingsFormState = {
   status: "idle" | "error" | "success";

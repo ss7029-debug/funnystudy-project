@@ -2,15 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PolicyPage } from "@/components/PolicyPage";
+import { getParticipantNavProfile } from "@/lib/participant-nav-profile";
 
 export const metadata: Metadata = {
   title: "SMS Terms | Humor Study",
   description: "Consent, frequency, costs, and opt-out instructions for Humor Study text messages.",
 };
 
-export default function SmsTermsPage() {
+export default async function SmsTermsPage({ searchParams }: {
+  searchParams?: Promise<{ view?: string | string[] }>;
+}) {
+  const profile = (await searchParams)?.view === "participant" ? await getParticipantNavProfile() : null;
   return (
-    <PolicyPage title="SMS Terms">
+    <PolicyPage title="SMS Terms" profile={profile}>
       <section>
         <h2>The Humor Study text-message program</h2>
         <p>Sparkling Javascript, Inc. operates Humor Study text messages for phone-number verification and optional study reminders. These terms apply to messages sent from our number, +1 754 294 8413. Please also read our <Link href="/privacy">Privacy Policy</Link>.</p>

@@ -2,15 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PolicyPage } from "@/components/PolicyPage";
+import { getParticipantNavProfile } from "@/lib/participant-nav-profile";
 
 export const metadata: Metadata = {
   title: "Cookie Policy | Humor Study",
   description: "Cookies, local storage, session storage, and tracking choices on Humor Study.",
 };
 
-export default function CookiesPage() {
+export default async function CookiesPage({ searchParams }: {
+  searchParams?: Promise<{ view?: string | string[] }>;
+}) {
+  const profile = (await searchParams)?.view === "participant" ? await getParticipantNavProfile() : null;
   return (
-    <PolicyPage title="Cookie Policy">
+    <PolicyPage title="Cookie Policy" profile={profile}>
       <section>
         <h2>Browser storage we use</h2>
         <p>Humor Study, operated by Sparkling Javascript, Inc., uses cookies and browser storage to operate sign-in, remember choices, and associate study activity with a session. Cookies are small values sent with website requests; local and session storage remain in your browser and are read by the site. See our <Link href="/privacy">Privacy Policy</Link> for how the related information is used.</p>

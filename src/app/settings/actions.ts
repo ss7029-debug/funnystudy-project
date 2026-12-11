@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { NOTIFICATION_SETTINGS, type SettingsFormState } from "@/lib/account-settings";
+import { type SettingsFormState } from "@/lib/account-settings";
 import { createClient } from "@/lib/supabase/server";
 import type { TablesUpdate } from "@/types/supabase";
 
@@ -29,15 +29,6 @@ export async function updateAccountSettings(
     last_name: last.trim(),
     modified_by_user_id: user.id,
   };
-  for (const { name } of NOTIFICATION_SETTINGS) {
-    const values = formData.getAll(name);
-    const choice = values[0];
-    if (values.length !== 1 || typeof choice !== "string" || !["on", "off", "unanswered"].includes(choice)) {
-      return { status: "error", message: "Please select valid notification preferences and try again." };
-    }
-    update[name] = choice === "unanswered" ? null : choice === "on";
-  }
-
   const { data, error } = await supabase
     .from("profiles")
     .update(update)

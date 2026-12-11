@@ -3,8 +3,7 @@ import progressStyles from "@/components/ProgressMap.module.css";
 import welcomeStyles from "@/components/WelcomeHome.module.css";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeftIcon } from "@heroicons/react/24/solid";
+import { BackLink } from "@/components/BackLink";
 
 import { ParticipantSidebar } from "@/components/ParticipantSidebar";
 import { StudyDashboard } from "@/components/StudyDashboard";
@@ -118,15 +117,13 @@ export default async function Home({
     <div
       id="home-root"
       className={`progress-page ${category ? categoryStyles.page : "progress-map-page"} ${progressStyles.page} ${welcomeStyles.palette}`}
-      style={category ? { height: "100dvh", minHeight: 0 } : undefined}
+      data-document-page
     >
       {category ? (
         <div className={`account-navigation ${categoryStyles.navigation}`}
           style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", flex: "0 0 auto", position: "relative", inset: "auto", height: "auto", minHeight: 0, width: "100%", boxSizing: "border-box" }}>
           <FunnyStudyHeader actions={
-            <Link href="/?view=progress" prefetch={false} className="progress-back">
-              <ArrowLeftIcon width={18} height={18} aria-hidden="true" />Back to My Progress
-            </Link>
+            <BackLink href="/?view=progress">Back to My Progress</BackLink>
           }>
             <ParticipantSidebar current="progress" displayName={displayName} email={user.email} signOutAction={signOut} />
           </FunnyStudyHeader>
@@ -140,7 +137,6 @@ export default async function Home({
         id="home-content"
         key={category ?? "map"}
         className="progress-scroll"
-        style={category ? { scrollbarGutter: "stable both-edges" } : undefined}
       >
         <div className="progress-content" style={category ? {
           width: "100%",
