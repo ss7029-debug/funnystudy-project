@@ -1,0 +1,24 @@
+.page {
+  --background: var(--welcome-paper);
+  --foreground: var(--welcome-ink);
+  --muted: var(--welcome-ink);
+  --soft: var(--welcome-ink);
+  --accent: var(--welcome-ink);
+  --accent-strong: var(--welcome-ink);
+  --accent-contrast: var(--background);
+  --panel-gradient: var(--welcome-surface);
+  --panel-border: color-mix(in srgb, var(--welcome-ink) 38%, var(--welcome-surface));
+  --panel-shadow: 0 25px 70px -35px color-mix(in srgb, var(--welcome-navy) 55%, transparent);
+  --surface-muted: color-mix(in srgb, var(--welcome-surface) 90%, var(--welcome-ink));
+  --menu-surface: var(--welcome-surface);
+  --menu-border: var(--panel-border);
+  --theme-menu-shadow: var(--panel-shadow);
+  --theme-selected-shadow: var(--panel-shadow);
+  --theme-selected-surface: var(--accent);
+  --theme-selected-text: var(--accent-contrast);
+  background: var(--background);
+}
+
+:global(:root[data-theme="dark"]) .page {
+  --background: var(--welcome-navy);
+}
